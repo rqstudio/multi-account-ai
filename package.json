@@ -15,8 +15,8 @@
   },
   "scripts": {
     "start": "electron .",
-    "build:win": "electron-builder --win nsis --x64",
-    "build:dir": "electron-builder --dir",
+    "build:win": "electron-builder --win nsis --x64 --publish never",
+    "build:dir": "electron-builder --dir --publish never",
     "prepare:web": "node scripts/prepare-web.mjs",
     "android:sync": "npm run prepare:web && npx cap sync android",
     "build:android": "npm run prepare:web && npx cap sync android && cd android && ./gradlew assembleDebug"
@@ -27,13 +27,14 @@
   "devDependencies": {
     "@capacitor/android": "^7.2.0",
     "@capacitor/cli": "^7.2.0",
-    "electron": "^35.0.0",
-    "electron-builder": "^26.0.12"
+    "electron": "35.1.5",
+    "electron-builder": "25.1.8"
   },
   "build": {
     "appId": "com.rqstudio.multiaccountai",
     "productName": "Multi Account AI",
-    "copyright": "Copyright \u00a9 2026 RQSTUDIO \u2014 RAHMAD QURAISY",
+    "copyright": "Copyright © 2026 RQSTUDIO — RAHMAD QURAISY",
+    "publish": null,
     "directories": {
       "output": "dist"
     },
@@ -53,7 +54,8 @@
           ]
         }
       ],
-      "icon": "assets/icon.ico"
+      "icon": "assets/icon.ico",
+      "signAndEditExecutable": false
     },
     "nsis": {
       "oneClick": false,
@@ -62,7 +64,6 @@
       "createDesktopShortcut": true,
       "createStartMenuShortcut": true,
       "shortcutName": "Multi Account AI",
-      "license": "LICENSE",
       "artifactName": "Multi-Account-AI-Setup-${version}-x64.exe"
     }
   }
