@@ -1,0 +1,62 @@
+<!DOCTYPE html>
+<html lang="id" data-theme="dark">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
+  <title>Multi Account AI — RQSTUDIO</title>
+  <link rel="stylesheet" href="styles.css" />
+</head>
+<body>
+  <div class="app-shell">
+    <!-- Left Navigation Rail -->
+    <aside class="nav-rail">
+      <div class="brand">
+        <img src="../assets/icon.svg" alt="RQSTUDIO" class="brand-logo" />
+        <div class="brand-meta">
+          <span class="brand-title">Multi AI</span>
+          <span class="brand-sub">RQSTUDIO</span>
+        </div>
+      </div>
+
+      <nav class="nav-list" id="nav-list">
+        <button class="nav-btn active" data-tab="accounts" id="nav-accounts" type="button"></button>
+        <button class="nav-btn" data-tab="agents" id="nav-agents" type="button"></button>
+        <button class="nav-btn" data-tab="groups" id="nav-groups" type="button"></button>
+        <button class="nav-btn" data-tab="proxies" id="nav-proxies" type="button"></button>
+        <button class="nav-btn" data-tab="settings" id="nav-settings" type="button"></button>
+      </nav>
+
+      <div class="nav-footer">
+        <span class="badge-license">MIT · RQSTUDIO</span>
+      </div>
+    </aside>
+
+    <!-- Secondary Sidebar (Items List) -->
+    <aside class="side-panel" id="side-panel">
+      <div class="side-header">
+        <h2 id="side-title"></h2>
+        <button class="btn primary small" id="side-add-btn" type="button"></button>
+      </div>
+      <div class="side-items" id="side-items"></div>
+    </aside>
+
+    <!-- Main Workspace -->
+    <main class="workspace" id="workspace">
+      <div class="workspace-toolbar" id="workspace-toolbar"></div>
+      <div class="workspace-body" id="workspace-body"></div>
+    </main>
+  </div>
+
+  <!-- Modal Container -->
+  <div class="modal-backdrop hidden" id="modal-backdrop">
+    <div class="modal-card" id="modal-card"></div>
+  </div>
+
+  <!-- Toast Notification -->
+  <div class="toast hidden" id="toast"></div>
+
+  <script src="i18n.js"></script>
+  <script src="platform-adapter.js"></script>
+  <script src="app.js"></script>
+</body>
+</html>
