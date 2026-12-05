@@ -1,0 +1,10 @@
+node_modules/
+dist/
+out/
+www/
+android/
+*.log
+.DS_Store
+Thumbs.db
+.env
+*.rqai
