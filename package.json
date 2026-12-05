@@ -1,0 +1,69 @@
+{
+  "name": "multi-account-ai",
+  "version": "1.0.0",
+  "description": "Windows desktop & Android workspace by RQSTUDIO for isolated AI web accounts, OpenAI-compatible API agents, and multi-AI group chats.",
+  "author": {
+    "name": "RAHMAD QURAISY (RQSTUDIO)",
+    "email": "rqstudio11@gmail.com"
+  },
+  "license": "MIT",
+  "main": "electron/main.js",
+  "homepage": "https://github.com/rqstudio/multi-account-ai",
+  "repository": {
+    "type": "git",
+    "url": "https://github.com/rqstudio/multi-account-ai.git"
+  },
+  "scripts": {
+    "start": "electron .",
+    "build:win": "electron-builder --win nsis --x64",
+    "build:dir": "electron-builder --dir",
+    "prepare:web": "node scripts/prepare-web.mjs",
+    "android:sync": "npm run prepare:web && npx cap sync android",
+    "build:android": "npm run prepare:web && npx cap sync android && cd android && ./gradlew assembleDebug"
+  },
+  "dependencies": {
+    "@capacitor/core": "^7.2.0"
+  },
+  "devDependencies": {
+    "@capacitor/android": "^7.2.0",
+    "@capacitor/cli": "^7.2.0",
+    "electron": "^35.0.0",
+    "electron-builder": "^26.0.12"
+  },
+  "build": {
+    "appId": "com.rqstudio.multiaccountai",
+    "productName": "Multi Account AI",
+    "copyright": "Copyright \u00a9 2026 RQSTUDIO \u2014 RAHMAD QURAISY",
+    "directories": {
+      "output": "dist"
+    },
+    "files": [
+      "electron/**/*",
+      "renderer/**/*",
+      "assets/**/*",
+      "LICENSE",
+      "package.json"
+    ],
+    "win": {
+      "target": [
+        {
+          "target": "nsis",
+          "arch": [
+            "x64"
+          ]
+        }
+      ],
+      "icon": "assets/icon.ico"
+    },
+    "nsis": {
+      "oneClick": false,
+      "perMachine": false,
+      "allowToChangeInstallationDirectory": true,
+      "createDesktopShortcut": true,
+      "createStartMenuShortcut": true,
+      "shortcutName": "Multi Account AI",
+      "license": "LICENSE",
+      "artifactName": "Multi-Account-AI-Setup-${version}-x64.exe"
+    }
+  }
+}
