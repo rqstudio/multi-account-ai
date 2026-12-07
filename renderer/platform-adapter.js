@@ -8,32 +8,42 @@
     return;
   }
 
-  const STORAGE_KEY = "rqstudio_maai_state_v1";
+  const STORAGE_KEY = "rqstudio_maai_state_v2";
   const PBKDF2_ITERATIONS = 120000;
 
   function getDefaultState() {
     return {
-      version: 1,
+      version: 2,
       settings: {
         language: "id",
         theme: "dark",
         globalShortcut: "CommandOrControl+Shift+M",
-        minimizeToTray: true
+        minimizeToTray: true,
+        githubRepo: "rqstudio/multi-account-ai"
       },
       accounts: [
         {
           id: "acct_muse_1",
           name: "Muse Utama",
-          provider: "Muse",
+          provider: "Muse · Meta",
           url: "https://muse.ai",
           proxy: "",
+          quotaRemaining: 100,
+          quotaLabel: "100%",
+          resetNote: "",
           notes: "",
           createdAt: Date.now()
         }
       ],
       agents: [],
       groups: [],
-      proxyPools: []
+      proxyPools: [
+        {
+          id: "pool_local_clash",
+          name: "Clash / v2rayNG Lokal",
+          nodes: ["http://127.0.0.1:7890", "socks5://127.0.0.1:10808"]
+        }
+      ]
     };
   }
 
@@ -79,7 +89,6 @@
     const cipherBuf = new Uint8Array(
       await crypto.subtle.encrypt({ name: "AES-GCM", iv, tagLength: 128 }, key, plaintext)
     );
-    // Web Crypto appends the 16-byte GCM authTag to the end of ciphertext
     const dataBytes = cipherBuf.slice(0, cipherBuf.length - 16);
     const tagBytes = cipherBuf.slice(cipherBuf.length - 16);
 
@@ -267,6 +276,26 @@
       const filename = `${safeName}.md`;
       triggerDownload(filename, String(markdown || ""), "text/markdown;charset=utf-8");
       return { ok: true, filePath: filename };
+    },
+
+    async checkGithubUpdate(repo) {
+      try {
+        const cleanRepo = String(repo || "rqstudio/multi-account-ai").trim().replace(/^https?:\/\/github\.com\//i, "").replace(/\/+$/, "");
+        const res = await fetch(`https://api.github.com/repos/${cleanRepo}/releases/latest`, {
+          headers: { Accept: "application/vnd.github+json" }
+        });
+        if (!res.ok) throw new Error(`HTTP ${res.status}`);
+        const data = await res.json();
+        return {
+          ok: true,
+          currentVersion: "1.0.0",
+          latestVersion: String(data.tag_name || "").replace(/^v/i, ""),
+          releaseUrl: data.html_url || `https://github.com/${cleanRepo}/releases`,
+          notes: String(data.body || "").slice(0, 500)
+        };
+      } catch (err) {
+        return { ok: false, error: err.message };
+      }
     },
 
     async openExternal(url) {

@@ -1,12 +1,15 @@
 "use strict";
 
 const PRESETS = [
-  { label: "Muse", url: "https://muse.ai" },
-  { label: "ChatGPT", url: "https://chatgpt.com" },
+  { label: "Muse · Meta", url: "https://muse.ai" },
+  { label: "ChatGPT · Dot", url: "https://chatgpt.com" },
+  { label: "Hark", url: "https://hark.ai" },
+  { label: "Cue", url: "https://cue.im" },
+  { label: "Xiaodou", url: "https://www.doubao.com" },
   { label: "Claude", url: "https://claude.ai" },
   { label: "Gemini", url: "https://gemini.google.com" },
   { label: "DeepSeek", url: "https://chat.deepseek.com" },
-  { label: "Custom URL", url: "https://" }
+  { label: "Situs Kustom", url: "https://" }
 ];
 
 let appState = null;
@@ -16,7 +19,6 @@ let selectedAgentId = null;
 let selectedGroupId = null;
 let busySending = false;
 
-// Keep mounted webviews alive for instant account switching
 const webviewHost = document.createElement("div");
 webviewHost.className = "webview-host";
 const mountedWebviews = new Map();
@@ -44,7 +46,7 @@ function showToast(message) {
   el.textContent = message;
   el.classList.remove("hidden");
   clearTimeout(toastTimer);
-  toastTimer = setTimeout(() => el.classList.add("hidden"), 3200);
+  toastTimer = setTimeout(() => el.classList.add("hidden"), 3400);
 }
 
 async function persist() {
@@ -68,6 +70,24 @@ function closeModal() {
   const backdrop = document.getElementById("modal-backdrop");
   backdrop.classList.add("hidden");
   document.getElementById("modal-card").innerHTML = "";
+}
+
+function confirmModal(message, onConfirm) {
+  openModal(
+    `<h3>${escapeHtml(t("appName"))}</h3>
+     <div class="item-sub" style="white-space:normal;font-size:13px;">${escapeHtml(message)}</div>
+     <div class="modal-actions">
+       <button class="btn" id="cfm-no" type="button">${escapeHtml(t("cancel"))}</button>
+       <button class="btn danger" id="cfm-yes" type="button">${escapeHtml(t("delete"))}</button>
+     </div>`,
+    () => {
+      document.getElementById("cfm-no").onclick = closeModal;
+      document.getElementById("cfm-yes").onclick = async () => {
+        closeModal();
+        await onConfirm();
+      };
+    }
+  );
 }
 
 function renderNav() {
@@ -103,13 +123,14 @@ function renderSidebar() {
     sideAddBtn.onclick = () => showAccountModal(null);
 
     sideItems.innerHTML = appState.accounts
-      .map(
-        (acct) => `
+      .map((acct) => {
+        const q = typeof acct.quotaRemaining === "number" ? `${acct.quotaRemaining}%` : "—";
+        return `
       <div class="item-card ${acct.id === selectedAccountId ? "active" : ""}" data-id="${escapeHtml(acct.id)}">
         <div class="item-title">${escapeHtml(acct.name)}</div>
-        <div class="item-sub">${escapeHtml(acct.provider || "Web")} · ${escapeHtml(acct.proxy ? "Proxy" : "Direct")}</div>
-      </div>`
-      )
+        <div class="item-sub">${escapeHtml(acct.provider || "Web")} · Kuota ${escapeHtml(q)} · ${escapeHtml(acct.proxy ? "Proxy" : "Direct")}</div>
+      </div>`;
+      })
       .join("");
 
     sideItems.querySelectorAll(".item-card").forEach((card) => {
@@ -176,6 +197,16 @@ function getOrCreateWebview(acct) {
   return wv;
 }
 
+function smartSwitchAccount() {
+  if (!appState.accounts || appState.accounts.length === 0) return;
+  const sorted = [...appState.accounts].sort(
+    (a, b) => (Number(b.quotaRemaining) || 0) - (Number(a.quotaRemaining) || 0)
+  );
+  selectedAccountId = sorted[0].id;
+  renderAll();
+  showToast(`Smart Switch → ${sorted[0].name} (${sorted[0].quotaRemaining ?? 100}%)`);
+}
+
 function renderAccountsWorkspace(toolbar, body) {
   const acct = appState.accounts.find((a) => a.id === selectedAccountId) || appState.accounts[0] || null;
   if (acct && !selectedAccountId) selectedAccountId = acct.id;
@@ -190,16 +221,20 @@ function renderAccountsWorkspace(toolbar, body) {
     <div class="toolbar-left">
       <span class="toolbar-title">${escapeHtml(acct.name)}</span>
       <span class="pill">${escapeHtml(acct.provider || "Web")}</span>
+      <span class="pill">Kuota: ${escapeHtml(String(acct.quotaRemaining ?? 100))}%</span>
       ${acct.proxy ? `<span class="pill">Proxy: ${escapeHtml(acct.proxy)}</span>` : ""}
     </div>
     <div class="toolbar-right">
-      <button class="btn small" id="btn-wv-reload">${escapeHtml(t("reload"))}</button>
-      <button class="btn small" id="btn-wv-cookies">${escapeHtml(t("cookies"))}</button>
-      <button class="btn small" id="btn-wv-edit">${escapeHtml(t("edit"))}</button>
-      <button class="btn small danger" id="btn-wv-clear">${escapeHtml(t("clearSession"))}</button>
-      <button class="btn small danger" id="btn-wv-delete">${escapeHtml(t("delete"))}</button>
+      <button class="btn small primary" id="btn-smart-switch" type="button">${escapeHtml(t("smartSwitch"))}</button>
+      <button class="btn small" id="btn-wv-reload" type="button">${escapeHtml(t("reload"))}</button>
+      <button class="btn small" id="btn-wv-cookies" type="button">${escapeHtml(t("cookies"))}</button>
+      <button class="btn small" id="btn-wv-edit" type="button">${escapeHtml(t("edit"))}</button>
+      <button class="btn small danger" id="btn-wv-clear" type="button">${escapeHtml(t("clearSession"))}</button>
+      <button class="btn small danger" id="btn-wv-delete" type="button">${escapeHtml(t("delete"))}</button>
     </div>
   `;
+
+  document.getElementById("btn-smart-switch").onclick = smartSwitchAccount;
 
   if (!window.rqApi.isDesktop) {
     body.innerHTML = `
@@ -207,7 +242,8 @@ function renderAccountsWorkspace(toolbar, body) {
         <div class="card">
           <h3>${escapeHtml(acct.name)} (${escapeHtml(acct.provider || "Web")})</h3>
           <div class="item-sub" style="white-space:normal">${escapeHtml(acct.url)}</div>
-          <div class="item-sub" style="white-space:normal">Mode Android: halaman web dibuka di browser perangkat. Fitur Agen API, Grup AI, dan Cadangan Terenkripsi (.rqai) berjalan penuh langsung di aplikasi ini.</div>
+          ${acct.resetNote ? `<div class="item-sub" style="white-space:normal">Limit/Reset: ${escapeHtml(acct.resetNote)}</div>` : ""}
+          <div class="item-sub" style="white-space:normal">Mode Android: halaman web dibuka di browser perangkat. Fitur Agen API, Grup Multi-AI (Paralel / Review / Estafet A2A), dan Cadangan Terenkripsi (.rqai) berjalan penuh langsung di aplikasi ini.</div>
           <div class="row">
             <button class="btn primary" id="btn-mobile-open-url" type="button">Buka Layanan</button>
           </div>
@@ -218,11 +254,13 @@ function renderAccountsWorkspace(toolbar, body) {
     document.getElementById("btn-wv-cookies").onclick = () => showToast("Impor cookie per-akun tersedia di versi Windows Desktop.");
     document.getElementById("btn-wv-edit").onclick = () => showAccountModal(acct);
     document.getElementById("btn-wv-clear").onclick = () => showToast("Sesi dibersihkan.");
-    document.getElementById("btn-wv-delete").onclick = async () => {
-      appState.accounts = appState.accounts.filter((a) => a.id !== acct.id);
-      selectedAccountId = appState.accounts[0]?.id || null;
-      await persist();
-      renderAll();
+    document.getElementById("btn-wv-delete").onclick = () => {
+      confirmModal(t("confirmDelete"), async () => {
+        appState.accounts = appState.accounts.filter((a) => a.id !== acct.id);
+        selectedAccountId = appState.accounts[0]?.id || null;
+        await persist();
+        renderAll();
+      });
     };
     return;
   }
@@ -244,23 +282,25 @@ function renderAccountsWorkspace(toolbar, body) {
   };
   document.getElementById("btn-wv-cookies").onclick = () => showCookiesModal(acct, activeWv);
   document.getElementById("btn-wv-edit").onclick = () => showAccountModal(acct);
-  document.getElementById("btn-wv-clear").onclick = async () => {
-    if (!confirm(t("confirmClearSession"))) return;
-    await window.rqApi.clearAccountData(acct.id);
-    activeWv.src = acct.url;
-    showToast("Session cleared.");
+  document.getElementById("btn-wv-clear").onclick = () => {
+    confirmModal(t("confirmClearSession"), async () => {
+      await window.rqApi.clearAccountData(acct.id);
+      activeWv.src = acct.url;
+      showToast("Session cleared.");
+    });
   };
-  document.getElementById("btn-wv-delete").onclick = async () => {
-    if (!confirm(t("confirmDelete"))) return;
-    appState.accounts = appState.accounts.filter((a) => a.id !== acct.id);
-    const oldWv = mountedWebviews.get(acct.id);
-    if (oldWv) {
-      oldWv.remove();
-      mountedWebviews.delete(acct.id);
-    }
-    selectedAccountId = appState.accounts[0]?.id || null;
-    await persist();
-    renderAll();
+  document.getElementById("btn-wv-delete").onclick = () => {
+    confirmModal(t("confirmDelete"), async () => {
+      appState.accounts = appState.accounts.filter((a) => a.id !== acct.id);
+      const oldWv = mountedWebviews.get(acct.id);
+      if (oldWv) {
+        oldWv.remove();
+        mountedWebviews.delete(acct.id);
+      }
+      selectedAccountId = appState.accounts[0]?.id || null;
+      await persist();
+      renderAll();
+    });
   };
 }
 
@@ -282,10 +322,10 @@ function renderAgentWorkspace(toolbar, body) {
       <span class="pill">${escapeHtml(agent.model)}</span>
     </div>
     <div class="toolbar-right">
-      <button class="btn small" id="btn-ag-export">${escapeHtml(t("exportMd"))}</button>
-      <button class="btn small" id="btn-ag-clear">${escapeHtml(t("clearChat"))}</button>
-      <button class="btn small" id="btn-ag-edit">${escapeHtml(t("edit"))}</button>
-      <button class="btn small danger" id="btn-ag-delete">${escapeHtml(t("delete"))}</button>
+      <button class="btn small" id="btn-ag-export" type="button">${escapeHtml(t("exportMd"))}</button>
+      <button class="btn small" id="btn-ag-clear" type="button">${escapeHtml(t("clearChat"))}</button>
+      <button class="btn small" id="btn-ag-edit" type="button">${escapeHtml(t("edit"))}</button>
+      <button class="btn small danger" id="btn-ag-delete" type="button">${escapeHtml(t("delete"))}</button>
     </div>
   `;
 
@@ -305,7 +345,7 @@ function renderAgentWorkspace(toolbar, body) {
       <div class="chat-composer">
         <div class="chat-composer-row">
           <textarea id="chat-input" placeholder="${escapeHtml(t("typeMessage"))}"></textarea>
-          <button class="btn primary" id="chat-send-btn" ${busySending ? "disabled" : ""}>${escapeHtml(t("send"))}</button>
+          <button class="btn primary" id="chat-send-btn" type="button" ${busySending ? "disabled" : ""}>${escapeHtml(t("send"))}</button>
         </div>
       </div>
     </div>
@@ -334,23 +374,11 @@ function renderAgentWorkspace(toolbar, body) {
     }
 
     const res = await window.rqApi.chatWithAgent(agent, apiMessages);
-    if (res.ok) {
-      agent.history.push({
-        role: "assistant",
-        sender: agent.name,
-        content: res.content,
-        latencyMs: res.latencyMs,
-        ts: Date.now()
-      });
-    } else {
-      agent.history.push({
-        role: "assistant",
-        sender: agent.name,
-        content: `Error: ${res.error}`,
-        error: true,
-        ts: Date.now()
-      });
-    }
+    agent.history.push(
+      res.ok
+        ? { role: "assistant", sender: agent.name, content: res.content, latencyMs: res.latencyMs, ts: Date.now() }
+        : { role: "assistant", sender: agent.name, content: `Error: ${res.error}`, error: true, ts: Date.now() }
+    );
     busySending = false;
     await persist();
     renderAgentWorkspace(toolbar, body);
@@ -372,13 +400,20 @@ function renderAgentWorkspace(toolbar, body) {
     if (res.ok) showToast(`Saved: ${res.filePath}`);
   };
   document.getElementById("btn-ag-edit").onclick = () => showAgentModal(agent);
-  document.getElementById("btn-ag-delete").onclick = async () => {
-    if (!confirm(t("confirmDelete"))) return;
-    appState.agents = appState.agents.filter((a) => a.id !== agent.id);
-    selectedAgentId = appState.agents[0]?.id || null;
-    await persist();
-    renderAll();
+  document.getElementById("btn-ag-delete").onclick = () => {
+    confirmModal(t("confirmDelete"), async () => {
+      appState.agents = appState.agents.filter((a) => a.id !== agent.id);
+      selectedAgentId = appState.agents[0]?.id || null;
+      await persist();
+      renderAll();
+    });
   };
+}
+
+function getGroupModeLabel(mode) {
+  if (mode === "review") return t("groupModeReview");
+  if (mode === "a2a") return t("groupModeA2A");
+  return t("groupModeParallel");
 }
 
 function renderGroupWorkspace(toolbar, body) {
@@ -396,13 +431,13 @@ function renderGroupWorkspace(toolbar, body) {
   toolbar.innerHTML = `
     <div class="toolbar-left">
       <span class="toolbar-title">${escapeHtml(group.name)}</span>
-      <span class="pill">${escapeHtml(group.mode === "review" ? t("groupModeReview") : t("groupModeParallel"))}</span>
+      <span class="pill">${escapeHtml(getGroupModeLabel(group.mode))}</span>
     </div>
     <div class="toolbar-right">
-      <button class="btn small" id="btn-grp-export">${escapeHtml(t("exportMd"))}</button>
-      <button class="btn small" id="btn-grp-clear">${escapeHtml(t("clearChat"))}</button>
-      <button class="btn small" id="btn-grp-edit">${escapeHtml(t("edit"))}</button>
-      <button class="btn small danger" id="btn-grp-delete">${escapeHtml(t("delete"))}</button>
+      <button class="btn small" id="btn-grp-export" type="button">${escapeHtml(t("exportMd"))}</button>
+      <button class="btn small" id="btn-grp-clear" type="button">${escapeHtml(t("clearChat"))}</button>
+      <button class="btn small" id="btn-grp-edit" type="button">${escapeHtml(t("edit"))}</button>
+      <button class="btn small danger" id="btn-grp-delete" type="button">${escapeHtml(t("delete"))}</button>
     </div>
   `;
 
@@ -420,10 +455,10 @@ function renderGroupWorkspace(toolbar, body) {
           .join("")}
       </div>
       <div class="chat-composer">
-        <div class="item-sub">${escapeHtml(t("groupHint"))}</div>
+        <div class="item-sub" style="white-space:normal">${escapeHtml(t("groupHint"))}</div>
         <div class="chat-composer-row">
           <textarea id="group-input" placeholder="${escapeHtml(t("typeMessage"))}"></textarea>
-          <button class="btn primary" id="group-send-btn" ${busySending ? "disabled" : ""}>${escapeHtml(t("send"))}</button>
+          <button class="btn primary" id="group-send-btn" type="button" ${busySending ? "disabled" : ""}>${escapeHtml(t("send"))}</button>
         </div>
       </div>
     </div>
@@ -441,14 +476,15 @@ function renderGroupWorkspace(toolbar, body) {
       .map((id) => appState.agents.find((a) => a.id === id))
       .filter(Boolean);
     if (allMembers.length === 0) {
-      showToast("Add at least one API agent to this group.");
+      showToast("Tambahkan minimal 1 agen API ke grup ini.");
       return;
     }
 
-    // Check @mentions
-    const mentioned = allMembers.filter((ag) =>
-      text.toLowerCase().includes("@" + ag.name.toLowerCase())
-    );
+    const lower = text.toLowerCase();
+    const forceAll = lower.includes("@semua") || lower.includes("@all");
+    const mentioned = forceAll
+      ? allMembers
+      : allMembers.filter((ag) => lower.includes("@" + ag.name.toLowerCase()));
     const targets = mentioned.length > 0 ? mentioned : allMembers;
 
     busySending = true;
@@ -460,10 +496,14 @@ function renderGroupWorkspace(toolbar, body) {
     const buildTranscript = (ag) => {
       const msgs = [];
       const sysParts = [];
-      if (group.sharedContext) sysParts.push(`Shared group context:\n${group.sharedContext}`);
+      if (group.sharedContext) sysParts.push(`Konteks bersama:\n${group.sharedContext}`);
+      if (group.mode === "a2a") {
+        const names = allMembers.map((m) => `@${m.name}`).join(", ");
+        sysParts.push(`Mode Estafet A2A aktif. Anggota grup: ${names}. Jika ingin meneruskan tugas ke rekan lain, sebutkan @NamaAgen mereka dalam jawaban.`);
+      }
       if (ag.systemPrompt) sysParts.push(ag.systemPrompt);
       if (sysParts.length > 0) msgs.push({ role: "system", content: sysParts.join("\n\n") });
-      for (const h of group.history.slice(-16)) {
+      for (const h of group.history.slice(-18)) {
         if (h.error) continue;
         msgs.push({
           role: h.role === "user" ? "user" : "assistant",
@@ -473,7 +513,27 @@ function renderGroupWorkspace(toolbar, body) {
       return msgs;
     };
 
-    if (group.mode === "review") {
+    if (group.mode === "a2a") {
+      // A2A Relay: start with first target, then follow @mentions up to 4 hops
+      let currentAgent = targets[0];
+      const maxHops = 4;
+      for (let hop = 0; hop < maxHops && currentAgent; hop++) {
+        const res = await window.rqApi.chatWithAgent(currentAgent, buildTranscript(currentAgent));
+        const replyText = res.ok ? res.content : `Error: ${res.error}`;
+        group.history.push(
+          res.ok
+            ? { role: "assistant", sender: currentAgent.name, content: replyText, latencyMs: res.latencyMs, ts: Date.now() }
+            : { role: "assistant", sender: currentAgent.name, content: replyText, error: true, ts: Date.now() }
+        );
+        await persist();
+        renderGroupWorkspace(toolbar, body);
+        if (!res.ok) break;
+        const nextAgent = allMembers.find(
+          (m) => m.id !== currentAgent.id && replyText.toLowerCase().includes("@" + m.name.toLowerCase())
+        );
+        currentAgent = nextAgent || null;
+      }
+    } else if (group.mode === "review") {
       for (const ag of targets) {
         const res = await window.rqApi.chatWithAgent(ag, buildTranscript(ag));
         group.history.push(
@@ -521,27 +581,49 @@ function renderGroupWorkspace(toolbar, body) {
     if (res.ok) showToast(`Saved: ${res.filePath}`);
   };
   document.getElementById("btn-grp-edit").onclick = () => showGroupModal(group);
-  document.getElementById("btn-grp-delete").onclick = async () => {
-    if (!confirm(t("confirmDelete"))) return;
-    appState.groups = appState.groups.filter((g) => g.id !== group.id);
-    selectedGroupId = appState.groups[0]?.id || null;
-    await persist();
-    renderAll();
+  document.getElementById("btn-grp-delete").onclick = () => {
+    confirmModal(t("confirmDelete"), async () => {
+      appState.groups = appState.groups.filter((g) => g.id !== group.id);
+      selectedGroupId = appState.groups[0]?.id || null;
+      await persist();
+      renderAll();
+    });
   };
 }
 
 function renderProxiesWorkspace(toolbar, body) {
   toolbar.innerHTML = `<div class="toolbar-left"><span class="toolbar-title">${escapeHtml(t("navProxies"))}</span></div>`;
+  const pools = Array.isArray(appState.proxyPools) ? appState.proxyPools : [];
+
   body.innerHTML = `
     <div class="panel-scroll">
       <div class="card">
         <h3>${escapeHtml(t("proxyTesterTitle"))}</h3>
-        <div class="item-sub">${escapeHtml(t("proxyTesterHint"))}</div>
+        <div class="item-sub" style="white-space:normal">${escapeHtml(t("proxyTesterHint"))}</div>
         <div class="row">
-          <input type="text" id="proxy-test-input" style="flex:1" placeholder="http://127.0.0.1:7890 or socks5://user:pass@host:port" />
-          <button class="btn primary" id="proxy-test-btn">${escapeHtml(t("testProxy"))}</button>
+          <input type="text" id="proxy-test-input" style="flex:1;min-width:200px" placeholder="http://127.0.0.1:7890 or socks5://user:pass@host:port" />
+          <button class="btn primary" id="proxy-test-btn" type="button">${escapeHtml(t("testProxy"))}</button>
         </div>
         <div id="proxy-test-result" class="item-sub"></div>
+      </div>
+
+      <div class="card">
+        <div class="row" style="justify-content:space-between;">
+          <h3>${escapeHtml(t("proxyPoolTitle"))}</h3>
+          <button class="btn small primary" id="btn-add-pool" type="button">${escapeHtml(t("addPoolBtn"))}</button>
+        </div>
+        ${pools.length === 0
+          ? `<div class="item-sub">Belum ada proxy pool.</div>`
+          : pools.map((p) => `
+            <div style="border-bottom:1px solid var(--border);padding-bottom:10px;display:flex;flex-direction:column;gap:6px;">
+              <div class="row" style="justify-content:space-between;">
+                <div class="item-title">${escapeHtml(p.name)} (${(p.nodes || []).length} node)</div>
+                <button class="btn small danger" data-del-pool="${escapeHtml(p.id)}" type="button">${escapeHtml(t("delete"))}</button>
+              </div>
+              <div class="row">
+                ${(p.nodes || []).map((n) => `<button class="btn small" data-fill-proxy="${escapeHtml(n)}" type="button">${escapeHtml(n)}</button>`).join("")}
+              </div>
+            </div>`).join("")}
       </div>
 
       <div class="card">
@@ -554,7 +636,7 @@ function renderProxiesWorkspace(toolbar, body) {
               <div class="item-title">${escapeHtml(a.name)}</div>
               <div class="item-sub">${escapeHtml(a.proxy || "Direct (No Proxy)")}</div>
             </div>
-            <button class="btn small" data-edit-acct="${escapeHtml(a.id)}">${escapeHtml(t("edit"))}</button>
+            <button class="btn small" data-edit-acct="${escapeHtml(a.id)}" type="button">${escapeHtml(t("edit"))}</button>
           </div>`
           )
           .join("")}
@@ -574,6 +656,52 @@ function renderProxiesWorkspace(toolbar, body) {
     out.textContent = res.ok
       ? `OK · IP: ${res.ip} · ${res.latencyMs}ms`
       : `Failed: ${res.error}`;
+  };
+
+  body.querySelectorAll("[data-fill-proxy]").forEach((btn) => {
+    btn.onclick = () => {
+      document.getElementById("proxy-test-input").value = btn.dataset.fillProxy;
+      document.getElementById("proxy-test-btn").click();
+    };
+  });
+
+  body.querySelectorAll("[data-del-pool]").forEach((btn) => {
+    btn.onclick = async () => {
+      appState.proxyPools = pools.filter((p) => p.id !== btn.dataset.delPool);
+      await persist();
+      renderProxiesWorkspace(toolbar, body);
+    };
+  });
+
+  document.getElementById("btn-add-pool").onclick = () => {
+    openModal(
+      `<h3>${escapeHtml(t("addPoolBtn"))}</h3>
+       <div class="form-group">
+         <label>Nama Pool</label>
+         <input type="text" id="m-pool-name" placeholder="mis. Pool Singapura" />
+       </div>
+       <div class="form-group">
+         <label>Daftar Node (satu URL per baris)</label>
+         <textarea id="m-pool-nodes" rows="5" placeholder="http://127.0.0.1:7890&#10;socks5://127.0.0.1:10808"></textarea>
+       </div>
+       <div class="modal-actions">
+         <button class="btn" id="m-cancel" type="button">${escapeHtml(t("cancel"))}</button>
+         <button class="btn primary" id="m-save" type="button">${escapeHtml(t("save"))}</button>
+       </div>`,
+      () => {
+        document.getElementById("m-cancel").onclick = closeModal;
+        document.getElementById("m-save").onclick = async () => {
+          const name = document.getElementById("m-pool-name").value.trim();
+          const nodes = document.getElementById("m-pool-nodes").value.split(/\r?\n/).map((l) => l.trim()).filter(Boolean);
+          if (!name || nodes.length === 0) return;
+          if (!Array.isArray(appState.proxyPools)) appState.proxyPools = [];
+          appState.proxyPools.push({ id: uid("pool"), name, nodes });
+          await persist();
+          closeModal();
+          renderProxiesWorkspace(toolbar, body);
+        };
+      }
+    );
   };
 
   body.querySelectorAll("[data-edit-acct]").forEach((btn) => {
@@ -615,8 +743,21 @@ function renderSettingsWorkspace(toolbar, body) {
           <span>${escapeHtml(t("trayLabel"))}</span>
         </label>
         <div class="row">
-          <button class="btn primary" id="set-save-btn">${escapeHtml(t("save"))}</button>
+          <button class="btn primary" id="set-save-btn" type="button">${escapeHtml(t("save"))}</button>
         </div>
+      </div>
+
+      <div class="card">
+        <h3>${escapeHtml(t("updaterTitle"))}</h3>
+        <div class="form-group">
+          <label>${escapeHtml(t("githubRepoLabel"))}</label>
+          <input type="text" id="set-github-repo" value="${escapeHtml(s.githubRepo || "rqstudio/multi-account-ai")}" placeholder="rqstudio/multi-account-ai" />
+        </div>
+        <div class="row">
+          <button class="btn primary" id="btn-check-update" type="button">${escapeHtml(t("checkUpdateBtn"))}</button>
+          <button class="btn" id="btn-open-releases" type="button">${escapeHtml(t("openReleaseBtn"))}</button>
+        </div>
+        <div id="update-status-out" class="item-sub" style="white-space:normal"></div>
       </div>
 
       <div class="card">
@@ -625,15 +766,15 @@ function renderSettingsWorkspace(toolbar, body) {
           <input type="password" id="backup-pass" placeholder="${escapeHtml(t("passphrasePlaceholder"))}" />
         </div>
         <div class="row">
-          <button class="btn primary" id="backup-export-btn">${escapeHtml(t("exportBackupBtn"))}</button>
-          <button class="btn" id="backup-import-btn">${escapeHtml(t("importBackupBtn"))}</button>
+          <button class="btn primary" id="backup-export-btn" type="button">${escapeHtml(t("exportBackupBtn"))}</button>
+          <button class="btn" id="backup-import-btn" type="button">${escapeHtml(t("importBackupBtn"))}</button>
         </div>
       </div>
 
       <div class="card">
         <h3>${escapeHtml(t("aboutTitle"))}</h3>
         <div class="item-title">Multi Account AI v1.0.0</div>
-        <div class="item-sub">${escapeHtml(t("aboutLicense"))}</div>
+        <div class="item-sub" style="white-space:normal">${escapeHtml(t("aboutLicense"))}</div>
       </div>
     </div>
   `;
@@ -643,10 +784,30 @@ function renderSettingsWorkspace(toolbar, body) {
     appState.settings.theme = document.getElementById("set-theme").value;
     appState.settings.globalShortcut = document.getElementById("set-shortcut").value.trim();
     appState.settings.minimizeToTray = document.getElementById("set-tray").checked;
+    appState.settings.githubRepo = document.getElementById("set-github-repo").value.trim() || "rqstudio/multi-account-ai";
     applyTheme();
     await persist();
     renderAll();
     showToast("Settings saved.");
+  };
+
+  document.getElementById("btn-check-update").onclick = async () => {
+    const repo = document.getElementById("set-github-repo").value.trim() || "rqstudio/multi-account-ai";
+    appState.settings.githubRepo = repo;
+    await persist();
+    const out = document.getElementById("update-status-out");
+    out.textContent = "Memeriksa rilis terbaru di GitHub...";
+    const res = await window.rqApi.checkGithubUpdate(repo);
+    if (res.ok) {
+      out.textContent = `Versi saat ini: v${res.currentVersion} · Rilis terbaru: v${res.latestVersion || "?"} (${res.releaseUrl})`;
+    } else {
+      out.textContent = `Gagal memeriksa pembaruan: ${res.error}`;
+    }
+  };
+
+  document.getElementById("btn-open-releases").onclick = () => {
+    const repo = document.getElementById("set-github-repo").value.trim() || "rqstudio/multi-account-ai";
+    window.rqApi.openExternal(`https://github.com/${repo}/releases`);
   };
 
   document.getElementById("backup-export-btn").onclick = async () => {
@@ -693,9 +854,17 @@ function showAccountModal(existing) {
       <label>${escapeHtml(t("proxyUrl"))}</label>
       <input type="text" id="m-proxy" value="${escapeHtml(existing?.proxy || "")}" placeholder="http://127.0.0.1:7890" />
     </div>
+    <div class="form-group">
+      <label>${escapeHtml(t("quotaRemaining"))}</label>
+      <input type="text" id="m-quota" value="${escapeHtml(String(existing?.quotaRemaining ?? 100))}" placeholder="0 - 100" />
+    </div>
+    <div class="form-group">
+      <label>${escapeHtml(t("resetNote"))}</label>
+      <input type="text" id="m-reset" value="${escapeHtml(existing?.resetNote || "")}" placeholder="mis. Reset setiap jam 07:00 WIB" />
+    </div>
     <div class="modal-actions">
-      <button class="btn" id="m-cancel">${escapeHtml(t("cancel"))}</button>
-      <button class="btn primary" id="m-save">${escapeHtml(t("save"))}</button>
+      <button class="btn" id="m-cancel" type="button">${escapeHtml(t("cancel"))}</button>
+      <button class="btn primary" id="m-save" type="button">${escapeHtml(t("save"))}</button>
     </div>
   `,
     () => {
@@ -710,6 +879,8 @@ function showAccountModal(existing) {
         const name = document.getElementById("m-name").value.trim() || presetEl.value;
         const url = urlEl.value.trim();
         const proxy = document.getElementById("m-proxy").value.trim();
+        const quotaVal = Math.max(0, Math.min(100, Number(document.getElementById("m-quota").value) || 0));
+        const resetNote = document.getElementById("m-reset").value.trim();
         if (!url) return;
 
         if (isEdit) {
@@ -717,6 +888,8 @@ function showAccountModal(existing) {
           existing.provider = presetEl.value;
           existing.url = url;
           existing.proxy = proxy;
+          existing.quotaRemaining = quotaVal;
+          existing.resetNote = resetNote;
           await window.rqApi.applyProxy(existing.id, proxy);
           const wv = mountedWebviews.get(existing.id);
           if (wv && wv.src !== url) wv.src = url;
@@ -727,6 +900,8 @@ function showAccountModal(existing) {
             provider: presetEl.value,
             url,
             proxy,
+            quotaRemaining: quotaVal,
+            resetNote,
             createdAt: Date.now()
           };
           appState.accounts.push(item);
@@ -745,12 +920,12 @@ function showCookiesModal(acct, wv) {
   openModal(
     `
     <h3>${escapeHtml(t("importCookiesTitle"))} — ${escapeHtml(acct.name)}</h3>
-    <div class="item-sub">${escapeHtml(t("importCookiesHint"))}</div>
+    <div class="item-sub" style="white-space:normal">${escapeHtml(t("importCookiesHint"))}</div>
     <textarea id="m-cookies" rows="8" placeholder='[{"name":"session","value":"...","domain":".muse.ai"}]'></textarea>
     <div class="modal-actions">
-      <button class="btn" id="m-export-ck">${escapeHtml(t("exportBtn"))}</button>
-      <button class="btn" id="m-cancel">${escapeHtml(t("close"))}</button>
-      <button class="btn primary" id="m-import-ck">${escapeHtml(t("importBtn"))}</button>
+      <button class="btn" id="m-export-ck" type="button">${escapeHtml(t("exportBtn"))}</button>
+      <button class="btn" id="m-cancel" type="button">${escapeHtml(t("close"))}</button>
+      <button class="btn primary" id="m-import-ck" type="button">${escapeHtml(t("importBtn"))}</button>
     </div>
   `,
     () => {
@@ -807,8 +982,8 @@ function showAgentModal(existing) {
       <textarea id="m-ag-sys" rows="3">${escapeHtml(existing?.systemPrompt || "")}</textarea>
     </div>
     <div class="modal-actions">
-      <button class="btn" id="m-cancel">${escapeHtml(t("cancel"))}</button>
-      <button class="btn primary" id="m-save">${escapeHtml(t("save"))}</button>
+      <button class="btn" id="m-cancel" type="button">${escapeHtml(t("cancel"))}</button>
+      <button class="btn primary" id="m-save" type="button">${escapeHtml(t("save"))}</button>
     </div>
   `,
     () => {
@@ -849,8 +1024,9 @@ function showGroupModal(existing) {
     <div class="form-group">
       <label>Mode</label>
       <select id="m-grp-mode">
-        <option value="parallel" ${existing?.mode !== "review" ? "selected" : ""}>${escapeHtml(t("groupModeParallel"))}</option>
+        <option value="parallel" ${existing?.mode === "parallel" || !existing?.mode ? "selected" : ""}>${escapeHtml(t("groupModeParallel"))}</option>
         <option value="review" ${existing?.mode === "review" ? "selected" : ""}>${escapeHtml(t("groupModeReview"))}</option>
+        <option value="a2a" ${existing?.mode === "a2a" ? "selected" : ""}>${escapeHtml(t("groupModeA2A"))}</option>
       </select>
     </div>
     <div class="form-group">
@@ -874,8 +1050,8 @@ function showGroupModal(existing) {
       <textarea id="m-grp-ctx" rows="3">${escapeHtml(existing?.sharedContext || "")}</textarea>
     </div>
     <div class="modal-actions">
-      <button class="btn" id="m-cancel">${escapeHtml(t("cancel"))}</button>
-      <button class="btn primary" id="m-save">${escapeHtml(t("save"))}</button>
+      <button class="btn" id="m-cancel" type="button">${escapeHtml(t("cancel"))}</button>
+      <button class="btn primary" id="m-save" type="button">${escapeHtml(t("save"))}</button>
     </div>
   `,
     () => {

@@ -440,6 +440,32 @@ function setupIpcHandlers() {
     }
   });
 
+  ipcMain.handle("app:check-update", async (_event, { repo }) => {
+    try {
+      const cleanRepo = String(repo || "rqstudio/multi-account-ai")
+        .trim()
+        .replace(/^https?:\/\/github\.com\//i, "")
+        .replace(/\/+$/, "");
+      const res = await fetch(`https://api.github.com/repos/${cleanRepo}/releases/latest`, {
+        headers: {
+          Accept: "application/vnd.github+json",
+          "User-Agent": "Multi-Account-AI-RQSTUDIO"
+        }
+      });
+      if (!res.ok) throw new Error(`HTTP ${res.status}`);
+      const data = await res.json();
+      return {
+        ok: true,
+        currentVersion: app.getVersion(),
+        latestVersion: String(data.tag_name || "").replace(/^v/i, ""),
+        releaseUrl: data.html_url || `https://github.com/${cleanRepo}/releases`,
+        notes: String(data.body || "").slice(0, 500)
+      };
+    } catch (err) {
+      return { ok: false, error: err.message };
+    }
+  });
+
   ipcMain.handle("app:get-info", () => ({
     name: app.getName(),
     version: app.getVersion(),

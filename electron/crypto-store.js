@@ -11,27 +11,37 @@ const IV_LENGTH = 12;
 
 function getDefaultState() {
   return {
-    version: 1,
+    version: 2,
     settings: {
       language: "id",
       theme: "dark",
       globalShortcut: "CommandOrControl+Shift+M",
-      minimizeToTray: true
+      minimizeToTray: true,
+      githubRepo: "rqstudio/multi-account-ai"
     },
     accounts: [
       {
         id: "acct_muse_1",
         name: "Muse Utama",
-        provider: "Muse",
+        provider: "Muse · Meta",
         url: "https://muse.ai",
         proxy: "",
+        quotaRemaining: 100,
+        quotaLabel: "100%",
+        resetNote: "",
         notes: "",
         createdAt: Date.now()
       }
     ],
     agents: [],
     groups: [],
-    proxyPools: []
+    proxyPools: [
+      {
+        id: "pool_local_clash",
+        name: "Clash / v2rayNG Lokal",
+        nodes: ["http://127.0.0.1:7890", "socks5://127.0.0.1:10808"]
+      }
+    ]
   };
 }
 
