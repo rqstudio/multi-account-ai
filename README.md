@@ -6,13 +6,15 @@ Tersedia dalam **Bahasa Indonesia** (bawaan) dan **English**.
 
 ## Fitur Utama
 
-- **Multi-Provider Penuh** — Mendukung preset **Muse · Meta**, **ChatGPT · Dot**, **Hark**, **Cue (`cue.im`)**, **Xiaodou**, **Claude**, **Gemini**, **DeepSeek**, serta **Situs Kustom** dan **Agen API OpenAI-Compatible** (OpenAI, DeepSeek, OpenRouter, Groq, Ollama lokal).
+- **Multi-Provider Penuh** — Mendukung preset **Muse · Meta**, **ChatGPT · Dot**, **Hark**, **Cue (`cue.im`)**, **Xiaodou**, **Claude**, **Gemini**, **DeepSeek**, serta **Situs Kustom**.
 - **Sesi Web Terisolasi & Smart Switch Kuota (Windows Desktop)** — Setiap akun berjalan pada partisi sesi sendiri (`persist:acct_<id>`) dengan pencatatan sisa kuota (`%`), catatan waktu reset, dan tombol **Smart Switch** untuk langsung melompat ke akun dengan kuota tertinggi.
 - **Impor & Ekspor Cookie (Windows Desktop)** — Mendukung format array JSON, Netscape `cookies.txt`, dan header `Cookie:`.
-- **Grup Kolaborasi Multi-AI 3 Mode (Windows & Android)** — Gabungkan beberapa agen API dalam satu ruang obrolan dengan mode **Paralel**, **Tinjauan Beruntun (Review)**, dan **Estafet A2A** (balasan AI yang menyebut `@NamaAgen` otomatis memicu agen berikutnya), dukungan `@anggota`, `@semua`, *Konteks Bersama*, serta ekspor ke Markdown (`.md`).
-- **Proxy Pool & Proxy Per-Akun (HTTP / SOCKS5)** — Kelola daftar node proxy (seperti Clash, NekoBox, v2rayNG lokal `127.0.0.1:7890` maupun server eksternal), uji IP keluar & latensi, dan hubungkan ke masing-masing akun.
+- **Grup AI Collab Akun Web** — Gabungkan akun web yang sudah masuk (Muse, Gemini, ChatGPT, dll., bisa pilih semua akun) dalam satu grup, dengan tugas bersama dan tombol **Teruskan ke Akun Berikutnya** untuk serah-terima tugas saat kuota habis (salin tugas, tempel di akun tujuan).
+- **VPN / Proxy per Akun (HTTP / SOCKS5)** — Proxy hanya untuk akun yang dipilih (mis. Muse 1 dan Muse 2 saja), akun lain tetap Direct. VPN gratis tidak bisa per akun di dalam aplikasi, jadi proxy adalah cara per akun yang benar. Dilengkapi penguji IP/latensi dan Proxy Pool.
 - **Cadangan & Sinkronisasi Terenkripsi Lintas Perangkat (`.rqai`)** — Ekspor/impor data antar perangkat **Windows ↔ Android** menggunakan enkripsi **AES-256-GCM** (PBKDF2-SHA256).
 - **In-App Updater GitHub** — Cek rilis versi terbaru langsung dari GitHub Releases melalui menu **Pengaturan**.
+
+- **Tema Synthwave** — Tema neon ala VS Code SynthWave di menu **Pengaturan**, selain tema Gelap dan Terang.
 
 ## Instalasi
 
@@ -30,9 +32,9 @@ Tersedia dalam **Bahasa Indonesia** (bawaan) dan **English**.
 ## Cara Menggunakan
 
 1. **Akun Web & Smart Switch:** Buka **Akun Web → + Akun Baru**, pilih preset provider (Muse · Meta, ChatGPT · Dot, Hark, Cue, Xiaodou, dll.), atur proxy dan sisa kuota, lalu klik **Simpan**. Gunakan tombol **Smart Switch** untuk berpindah cepat ke akun dengan kuota terbanyak.
-2. **Agen API:** Buka **Agen API → + Agen API**, masukkan Base URL, API Key, nama model, serta peran/instruksi sistem, lalu mulai obrolan (`Ctrl+Enter` untuk kirim).
-3. **Grup Multi-AI:** Buka **Grup AI → + Grup Baru**, pilih mode **Paralel**, **Tinjauan Beruntun (Review)**, atau **Estafet A2A**, pilih anggota agen, lalu ketik pesan (`@NamaAgen` atau `@semua`).
-4. **Proxy & Proxy Pool:** Buka **Proxy** untuk menambah pool node HTTP/SOCKS5, menguji latensi & IP keluar, dan mengatur proxy tiap akun.
+2. **Grup AI Collab:** Buka **Grup AI → + Grup Baru**, pilih akun web yang sudah masuk (atau **Pilih Semua Akun**), tulis tugas bersama, lalu gunakan **Teruskan ke Akun Berikutnya** untuk serah-terima.
+3. **VPN / Proxy per Akun:** Buka **VPN / Proxy** untuk membaca cara pakai dan menguji proxy, lalu pasang proxy hanya di akun yang dipilih lewat **Ubah** akun.
+4. **Tema Synthwave:** Buka **Pengaturan → Tema Tampilan → Synthwave (Neon)**, lalu Simpan.
 5. **Sinkronisasi `.rqai` & Updater GitHub:** Buka **Pengaturan** untuk mengekspor/memulihkan file `.rqai` terenkripsi antar perangkat Windows ↔ Android serta mengecek rilis terbaru di GitHub.
 
 ## Build dari Source Code & GitHub Actions

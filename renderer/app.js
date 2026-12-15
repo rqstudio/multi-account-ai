@@ -15,8 +15,8 @@ const PRESETS = [
 let appState = null;
 let activeTab = "accounts";
 let selectedAccountId = null;
-let selectedAgentId = null;
 let selectedGroupId = null;
+let selectedGroupMemberId = null;
 let busySending = false;
 
 const webviewHost = document.createElement("div");
@@ -54,7 +54,7 @@ async function persist() {
 }
 
 function applyTheme() {
-  const theme = appState?.settings?.theme === "light" ? "light" : "dark";
+  const theme = ["light", "synthwave"].includes(appState?.settings?.theme) ? appState.settings.theme : "dark";
   document.documentElement.setAttribute("data-theme", theme);
 }
 
@@ -93,7 +93,6 @@ function confirmModal(message, onConfirm) {
 function renderNav() {
   const map = {
     accounts: t("navAccounts"),
-    agents: t("navAgents"),
     groups: t("navGroups"),
     proxies: t("navProxies"),
     settings: t("navSettings")
@@ -139,27 +138,6 @@ function renderSidebar() {
         renderAll();
       };
     });
-  } else if (activeTab === "agents") {
-    sideTitle.textContent = t("navAgents");
-    sideAddBtn.textContent = t("addAgent");
-    sideAddBtn.onclick = () => showAgentModal(null);
-
-    sideItems.innerHTML = appState.agents
-      .map(
-        (ag) => `
-      <div class="item-card ${ag.id === selectedAgentId ? "active" : ""}" data-id="${escapeHtml(ag.id)}">
-        <div class="item-title">${escapeHtml(ag.name)}</div>
-        <div class="item-sub">${escapeHtml(ag.model || "model")}</div>
-      </div>`
-      )
-      .join("");
-
-    sideItems.querySelectorAll(".item-card").forEach((card) => {
-      card.onclick = () => {
-        selectedAgentId = card.dataset.id;
-        renderAll();
-      };
-    });
   } else if (activeTab === "groups") {
     sideTitle.textContent = t("navGroups");
     sideAddBtn.textContent = t("addGroup");
@@ -170,7 +148,7 @@ function renderSidebar() {
         (grp) => `
       <div class="item-card ${grp.id === selectedGroupId ? "active" : ""}" data-id="${escapeHtml(grp.id)}">
         <div class="item-title">${escapeHtml(grp.name)}</div>
-        <div class="item-sub">${(grp.memberIds || []).length} AI · ${escapeHtml(grp.mode || "parallel")}</div>
+        <div class="item-sub">${(grp.memberIds || []).length} akun web</div>
       </div>`
       )
       .join("");
@@ -243,7 +221,7 @@ function renderAccountsWorkspace(toolbar, body) {
           <h3>${escapeHtml(acct.name)} (${escapeHtml(acct.provider || "Web")})</h3>
           <div class="item-sub" style="white-space:normal">${escapeHtml(acct.url)}</div>
           ${acct.resetNote ? `<div class="item-sub" style="white-space:normal">Limit/Reset: ${escapeHtml(acct.resetNote)}</div>` : ""}
-          <div class="item-sub" style="white-space:normal">Mode Android: halaman web dibuka di browser perangkat. Fitur Agen API, Grup Multi-AI (Paralel / Review / Estafet A2A), dan Cadangan Terenkripsi (.rqai) berjalan penuh langsung di aplikasi ini.</div>
+          <div class="item-sub" style="white-space:normal">Mode Android: halaman web dibuka di browser perangkat. Grup AI collab dan Cadangan Terenkripsi (.rqai) berjalan langsung di aplikasi ini.</div>
           <div class="row">
             <button class="btn primary" id="btn-mobile-open-url" type="button">Buka Layanan</button>
           </div>
@@ -304,116 +282,19 @@ function renderAccountsWorkspace(toolbar, body) {
   };
 }
 
-function renderAgentWorkspace(toolbar, body) {
-  const agent = appState.agents.find((a) => a.id === selectedAgentId) || appState.agents[0] || null;
-  if (agent && !selectedAgentId) selectedAgentId = agent.id;
-
-  if (!agent) {
-    toolbar.innerHTML = `<div class="toolbar-left"><span class="toolbar-title">${escapeHtml(t("navAgents"))}</span></div>`;
-    body.innerHTML = `<div class="empty-state">${escapeHtml(t("noAgentSelected"))}</div>`;
-    return;
+async function copyTextToClipboard(text) {
+  try {
+    await navigator.clipboard.writeText(text);
+    return true;
+  } catch {
+    const ta = document.createElement("textarea");
+    ta.value = text;
+    document.body.appendChild(ta);
+    ta.select();
+    try { document.execCommand("copy"); } catch {}
+    ta.remove();
+    return true;
   }
-
-  if (!Array.isArray(agent.history)) agent.history = [];
-
-  toolbar.innerHTML = `
-    <div class="toolbar-left">
-      <span class="toolbar-title">${escapeHtml(agent.name)}</span>
-      <span class="pill">${escapeHtml(agent.model)}</span>
-    </div>
-    <div class="toolbar-right">
-      <button class="btn small" id="btn-ag-export" type="button">${escapeHtml(t("exportMd"))}</button>
-      <button class="btn small" id="btn-ag-clear" type="button">${escapeHtml(t("clearChat"))}</button>
-      <button class="btn small" id="btn-ag-edit" type="button">${escapeHtml(t("edit"))}</button>
-      <button class="btn small danger" id="btn-ag-delete" type="button">${escapeHtml(t("delete"))}</button>
-    </div>
-  `;
-
-  body.innerHTML = `
-    <div class="chat-wrap">
-      <div class="chat-messages" id="chat-messages">
-        ${agent.history
-          .map(
-            (m) => `
-          <div class="msg ${m.role === "user" ? "user" : m.error ? "error" : "assistant"}">
-            <div class="msg-meta">${escapeHtml(m.sender || m.role)}${m.latencyMs ? ` · ${m.latencyMs}ms` : ""}</div>
-            <div>${escapeHtml(m.content)}</div>
-          </div>`
-          )
-          .join("")}
-      </div>
-      <div class="chat-composer">
-        <div class="chat-composer-row">
-          <textarea id="chat-input" placeholder="${escapeHtml(t("typeMessage"))}"></textarea>
-          <button class="btn primary" id="chat-send-btn" type="button" ${busySending ? "disabled" : ""}>${escapeHtml(t("send"))}</button>
-        </div>
-      </div>
-    </div>
-  `;
-
-  const listEl = document.getElementById("chat-messages");
-  listEl.scrollTop = listEl.scrollHeight;
-
-  const sendMessage = async () => {
-    const input = document.getElementById("chat-input");
-    const text = input.value.trim();
-    if (!text || busySending) return;
-    busySending = true;
-    input.value = "";
-
-    agent.history.push({ role: "user", sender: "You", content: text, ts: Date.now() });
-    await persist();
-    renderAgentWorkspace(toolbar, body);
-
-    const apiMessages = [];
-    if (agent.systemPrompt) {
-      apiMessages.push({ role: "system", content: agent.systemPrompt });
-    }
-    for (const h of agent.history) {
-      if (!h.error) apiMessages.push({ role: h.role, content: h.content });
-    }
-
-    const res = await window.rqApi.chatWithAgent(agent, apiMessages);
-    agent.history.push(
-      res.ok
-        ? { role: "assistant", sender: agent.name, content: res.content, latencyMs: res.latencyMs, ts: Date.now() }
-        : { role: "assistant", sender: agent.name, content: `Error: ${res.error}`, error: true, ts: Date.now() }
-    );
-    busySending = false;
-    await persist();
-    renderAgentWorkspace(toolbar, body);
-  };
-
-  document.getElementById("chat-send-btn").onclick = sendMessage;
-  document.getElementById("chat-input").onkeydown = (e) => {
-    if ((e.ctrlKey || e.metaKey) && e.key === "Enter") sendMessage();
-  };
-  document.getElementById("btn-ag-clear").onclick = async () => {
-    agent.history = [];
-    await persist();
-    renderAgentWorkspace(toolbar, body);
-  };
-  document.getElementById("btn-ag-export").onclick = async () => {
-    const md = `# ${agent.name} (${agent.model})\n\n` +
-      agent.history.map((m) => `### ${m.sender || m.role}\n\n${m.content}\n`).join("\n");
-    const res = await window.rqApi.exportMarkdown(agent.name, md);
-    if (res.ok) showToast(`Saved: ${res.filePath}`);
-  };
-  document.getElementById("btn-ag-edit").onclick = () => showAgentModal(agent);
-  document.getElementById("btn-ag-delete").onclick = () => {
-    confirmModal(t("confirmDelete"), async () => {
-      appState.agents = appState.agents.filter((a) => a.id !== agent.id);
-      selectedAgentId = appState.agents[0]?.id || null;
-      await persist();
-      renderAll();
-    });
-  };
-}
-
-function getGroupModeLabel(mode) {
-  if (mode === "review") return t("groupModeReview");
-  if (mode === "a2a") return t("groupModeA2A");
-  return t("groupModeParallel");
 }
 
 function renderGroupWorkspace(toolbar, body) {
@@ -427,147 +308,93 @@ function renderGroupWorkspace(toolbar, body) {
   }
 
   if (!Array.isArray(group.history)) group.history = [];
+  if (typeof group.task !== "string") group.task = group.sharedContext || "";
+  const members = (group.memberIds || [])
+    .map((id) => appState.accounts.find((a) => a.id === id))
+    .filter(Boolean);
+  if (!members.find((m) => m.id === selectedGroupMemberId)) {
+    selectedGroupMemberId = members[0]?.id || null;
+  }
+  const active = members.find((m) => m.id === selectedGroupMemberId) || null;
 
   toolbar.innerHTML = `
     <div class="toolbar-left">
       <span class="toolbar-title">${escapeHtml(group.name)}</span>
-      <span class="pill">${escapeHtml(getGroupModeLabel(group.mode))}</span>
+      <span class="pill">${members.length} akun web</span>
+      ${active ? `<span class="pill">${escapeHtml(active.name)} · Kuota ${escapeHtml(String(active.quotaRemaining ?? 100))}%</span>` : ""}
     </div>
     <div class="toolbar-right">
       <button class="btn small" id="btn-grp-export" type="button">${escapeHtml(t("exportMd"))}</button>
-      <button class="btn small" id="btn-grp-clear" type="button">${escapeHtml(t("clearChat"))}</button>
+      <button class="btn small" id="btn-grp-clear" type="button">Bersihkan Catatan</button>
       <button class="btn small" id="btn-grp-edit" type="button">${escapeHtml(t("edit"))}</button>
       <button class="btn small danger" id="btn-grp-delete" type="button">${escapeHtml(t("delete"))}</button>
     </div>
   `;
 
   body.innerHTML = `
-    <div class="chat-wrap">
-      <div class="chat-messages" id="group-messages">
-        ${group.history
-          .map(
-            (m) => `
-          <div class="msg ${m.role === "user" ? "user" : m.error ? "error" : "assistant"}">
-            <div class="msg-meta">${escapeHtml(m.sender || m.role)}${m.latencyMs ? ` · ${m.latencyMs}ms` : ""}</div>
-            <div>${escapeHtml(m.content)}</div>
-          </div>`
-          )
-          .join("")}
-      </div>
-      <div class="chat-composer">
-        <div class="item-sub" style="white-space:normal">${escapeHtml(t("groupHint"))}</div>
-        <div class="chat-composer-row">
-          <textarea id="group-input" placeholder="${escapeHtml(t("typeMessage"))}"></textarea>
-          <button class="btn primary" id="group-send-btn" type="button" ${busySending ? "disabled" : ""}>${escapeHtml(t("send"))}</button>
+    <div class="group-collab">
+      <div class="group-top">
+        <div class="row" style="flex-wrap:wrap">
+          ${members.length === 0
+            ? `<div class="item-sub" style="white-space:normal">Belum ada anggota. Klik Ubah, lalu pilih akun web yang sudah masuk (bisa semua akun).</div>`
+            : members.map((m) => `<button class="btn small ${m.id === selectedGroupMemberId ? "primary" : ""}" data-member="${escapeHtml(m.id)}" type="button">${escapeHtml(m.name)} · ${escapeHtml(m.provider || "Web")} · ${escapeHtml(String(m.quotaRemaining ?? 100))}%</button>`).join("")}
         </div>
+        <div class="item-sub" style="white-space:normal">Grup collab akun web (Muse, Gemini, ChatGPT, dll.): tulis tugas bersama, salin, lalu tempel (Ctrl+V) di akun tujuan dan kirim. Akun web tidak bisa otomatis saling chat karena tidak ada API resmi, jadi serah-terima tugas dilakukan dengan tombol Teruskan, misalnya saat kuota akun pertama habis.</div>
+        <textarea id="group-task" rows="3" placeholder="Tugas bersama / ringkasan serah-terima untuk akun berikutnya...">${escapeHtml(group.task)}</textarea>
+        <div class="row" style="flex-wrap:wrap">
+          <button class="btn small" id="btn-grp-save-task" type="button">Simpan Tugas</button>
+          <button class="btn small" id="btn-grp-copy-task" type="button">Salin Tugas</button>
+          <button class="btn small primary" id="btn-grp-handover" type="button">Teruskan ke Akun Berikutnya</button>
+          <button class="btn small" id="btn-grp-note" type="button">Tambah Catatan Serah-Terima</button>
+        </div>
+        ${group.history.length ? `<div class="group-notes">${group.history.slice(-5).map((h) => `<div class="item-sub" style="white-space:normal">• ${escapeHtml(h.sender || "")}: ${escapeHtml(h.content)}</div>`).join("")}</div>` : ""}
       </div>
+      <div class="group-webview" id="group-webview"></div>
     </div>
   `;
 
-  const listEl = document.getElementById("group-messages");
-  listEl.scrollTop = listEl.scrollHeight;
+  const readTask = () => document.getElementById("group-task").value.trim();
 
-  const sendGroupMessage = async () => {
-    const input = document.getElementById("group-input");
-    const text = input.value.trim();
-    if (!text || busySending) return;
-
-    const allMembers = (group.memberIds || [])
-      .map((id) => appState.agents.find((a) => a.id === id))
-      .filter(Boolean);
-    if (allMembers.length === 0) {
-      showToast("Tambahkan minimal 1 agen API ke grup ini.");
-      return;
-    }
-
-    const lower = text.toLowerCase();
-    const forceAll = lower.includes("@semua") || lower.includes("@all");
-    const mentioned = forceAll
-      ? allMembers
-      : allMembers.filter((ag) => lower.includes("@" + ag.name.toLowerCase()));
-    const targets = mentioned.length > 0 ? mentioned : allMembers;
-
-    busySending = true;
-    input.value = "";
-    group.history.push({ role: "user", sender: "You", content: text, ts: Date.now() });
+  body.querySelectorAll("[data-member]").forEach((btn) => {
+    btn.onclick = async () => {
+      group.task = readTask();
+      selectedGroupMemberId = btn.dataset.member;
+      selectedAccountId = btn.dataset.member;
+      await persist();
+      renderGroupWorkspace(toolbar, body);
+    };
+  });
+  document.getElementById("btn-grp-save-task").onclick = async () => {
+    group.task = readTask();
+    await persist();
+    showToast("Tugas bersama tersimpan.");
+  };
+  document.getElementById("btn-grp-copy-task").onclick = async () => {
+    group.task = readTask();
+    await persist();
+    await copyTextToClipboard(group.task);
+    showToast("Tugas disalin. Tempel (Ctrl+V) di akun tujuan, lalu kirim.");
+  };
+  document.getElementById("btn-grp-handover").onclick = async () => {
+    if (members.length === 0) { showToast("Tambahkan akun web ke grup ini dulu."); return; }
+    group.task = readTask();
+    const idx = Math.max(0, members.findIndex((m) => m.id === selectedGroupMemberId));
+    const next = members[(idx + 1) % members.length];
+    group.history.push({ sender: active ? active.name : "Grup", content: `Tugas diteruskan ke ${next.name}`, ts: Date.now() });
+    selectedGroupMemberId = next.id;
+    selectedAccountId = next.id;
+    await persist();
+    await copyTextToClipboard(group.task);
+    renderGroupWorkspace(toolbar, body);
+    showToast(`Beralih ke ${next.name}. Tugas sudah disalin, tempel (Ctrl+V) lalu kirim.`);
+  };
+  document.getElementById("btn-grp-note").onclick = async () => {
+    const text = readTask();
+    if (!text) return;
+    group.task = text;
+    group.history.push({ sender: active ? active.name : "Catatan", content: text, ts: Date.now() });
     await persist();
     renderGroupWorkspace(toolbar, body);
-
-    const buildTranscript = (ag) => {
-      const msgs = [];
-      const sysParts = [];
-      if (group.sharedContext) sysParts.push(`Konteks bersama:\n${group.sharedContext}`);
-      if (group.mode === "a2a") {
-        const names = allMembers.map((m) => `@${m.name}`).join(", ");
-        sysParts.push(`Mode Estafet A2A aktif. Anggota grup: ${names}. Jika ingin meneruskan tugas ke rekan lain, sebutkan @NamaAgen mereka dalam jawaban.`);
-      }
-      if (ag.systemPrompt) sysParts.push(ag.systemPrompt);
-      if (sysParts.length > 0) msgs.push({ role: "system", content: sysParts.join("\n\n") });
-      for (const h of group.history.slice(-18)) {
-        if (h.error) continue;
-        msgs.push({
-          role: h.role === "user" ? "user" : "assistant",
-          content: h.role === "user" ? h.content : `[${h.sender}]: ${h.content}`
-        });
-      }
-      return msgs;
-    };
-
-    if (group.mode === "a2a") {
-      // A2A Relay: start with first target, then follow @mentions up to 4 hops
-      let currentAgent = targets[0];
-      const maxHops = 4;
-      for (let hop = 0; hop < maxHops && currentAgent; hop++) {
-        const res = await window.rqApi.chatWithAgent(currentAgent, buildTranscript(currentAgent));
-        const replyText = res.ok ? res.content : `Error: ${res.error}`;
-        group.history.push(
-          res.ok
-            ? { role: "assistant", sender: currentAgent.name, content: replyText, latencyMs: res.latencyMs, ts: Date.now() }
-            : { role: "assistant", sender: currentAgent.name, content: replyText, error: true, ts: Date.now() }
-        );
-        await persist();
-        renderGroupWorkspace(toolbar, body);
-        if (!res.ok) break;
-        const nextAgent = allMembers.find(
-          (m) => m.id !== currentAgent.id && replyText.toLowerCase().includes("@" + m.name.toLowerCase())
-        );
-        currentAgent = nextAgent || null;
-      }
-    } else if (group.mode === "review") {
-      for (const ag of targets) {
-        const res = await window.rqApi.chatWithAgent(ag, buildTranscript(ag));
-        group.history.push(
-          res.ok
-            ? { role: "assistant", sender: ag.name, content: res.content, latencyMs: res.latencyMs, ts: Date.now() }
-            : { role: "assistant", sender: ag.name, content: `Error: ${res.error}`, error: true, ts: Date.now() }
-        );
-        await persist();
-        renderGroupWorkspace(toolbar, body);
-      }
-    } else {
-      const results = await Promise.all(
-        targets.map(async (ag) => ({
-          ag,
-          res: await window.rqApi.chatWithAgent(ag, buildTranscript(ag))
-        }))
-      );
-      for (const { ag, res } of results) {
-        group.history.push(
-          res.ok
-            ? { role: "assistant", sender: ag.name, content: res.content, latencyMs: res.latencyMs, ts: Date.now() }
-            : { role: "assistant", sender: ag.name, content: `Error: ${res.error}`, error: true, ts: Date.now() }
-        );
-      }
-      await persist();
-    }
-
-    busySending = false;
-    renderGroupWorkspace(toolbar, body);
-  };
-
-  document.getElementById("group-send-btn").onclick = sendGroupMessage;
-  document.getElementById("group-input").onkeydown = (e) => {
-    if ((e.ctrlKey || e.metaKey) && e.key === "Enter") sendGroupMessage();
   };
   document.getElementById("btn-grp-clear").onclick = async () => {
     group.history = [];
@@ -575,8 +402,8 @@ function renderGroupWorkspace(toolbar, body) {
     renderGroupWorkspace(toolbar, body);
   };
   document.getElementById("btn-grp-export").onclick = async () => {
-    const md = `# ${group.name}\n\n` +
-      group.history.map((m) => `### ${m.sender || m.role}\n\n${m.content}\n`).join("\n");
+    const md = `# ${group.name}\n\nAnggota: ${members.map((m) => `${m.name} (${m.provider || "Web"})`).join(", ")}\n\n## Tugas Bersama\n\n${group.task || "-"}\n\n## Catatan Serah-Terima\n\n` +
+      group.history.map((h) => `- **${h.sender || ""}**: ${h.content}`).join("\n") + "\n";
     const res = await window.rqApi.exportMarkdown(group.name, md);
     if (res.ok) showToast(`Saved: ${res.filePath}`);
   };
@@ -589,6 +416,18 @@ function renderGroupWorkspace(toolbar, body) {
       renderAll();
     });
   };
+
+  const host = document.getElementById("group-webview");
+  if (active && window.rqApi.isDesktop) {
+    host.appendChild(webviewHost);
+    getOrCreateWebview(active);
+    mountedWebviews.forEach((el, id) => {
+      el.classList.toggle("hidden", id !== active.id);
+    });
+  } else if (active) {
+    host.innerHTML = `<div class="empty-state"><button class="btn primary" id="btn-grp-open" type="button">Buka Layanan ${escapeHtml(active.name)}</button></div>`;
+    document.getElementById("btn-grp-open").onclick = () => window.rqApi.openExternal(active.url);
+  }
 }
 
 function renderProxiesWorkspace(toolbar, body) {
@@ -597,6 +436,16 @@ function renderProxiesWorkspace(toolbar, body) {
 
   body.innerHTML = `
     <div class="panel-scroll">
+      <div class="card">
+        <h3>VPN / Proxy per Akun — Cara Pakai</h3>
+        <div class="item-sub" style="white-space:normal;line-height:1.7">
+          VPN gratis tidak bisa dipasang per akun di dalam aplikasi ini, karena VPN bekerja untuk seluruh komputer/HP. Cara yang benar untuk per akun adalah <b>proxy</b>: hanya akun yang dipilih yang lewat proxy, akun lain tetap Direct.<br/>
+          1) Siapkan alamat proxy dari penyedia Anda, atau dari aplikasi lokal seperti Clash/v2rayNG (contoh: http://127.0.0.1:7890).<br/>
+          2) Klik <b>Ubah</b> pada akun yang mau dipasang (mis. Muse 1 dan Muse 2 saja), tempel alamat proxy-nya, lalu Simpan. Kosongkan untuk tanpa proxy.<br/>
+          3) Uji dulu alamatnya di penguji di bawah ini.<br/>
+          Hati-hati: proxy/VPN gratis yang tidak dikenal bisa lambat, diblokir layanan AI, dan berisiko untuk privasi akun Anda.
+        </div>
+      </div>
       <div class="card">
         <h3>${escapeHtml(t("proxyTesterTitle"))}</h3>
         <div class="item-sub" style="white-space:normal">${escapeHtml(t("proxyTesterHint"))}</div>
@@ -636,7 +485,10 @@ function renderProxiesWorkspace(toolbar, body) {
               <div class="item-title">${escapeHtml(a.name)}</div>
               <div class="item-sub">${escapeHtml(a.proxy || "Direct (No Proxy)")}</div>
             </div>
-            <button class="btn small" data-edit-acct="${escapeHtml(a.id)}" type="button">${escapeHtml(t("edit"))}</button>
+            <span class="row">
+              ${a.proxy ? `<button class="btn small danger" data-off-proxy="${escapeHtml(a.id)}" type="button">Matikan Proxy</button>` : ""}
+              <button class="btn small" data-edit-acct="${escapeHtml(a.id)}" type="button">${escapeHtml(t("edit"))}</button>
+            </span>
           </div>`
           )
           .join("")}
@@ -704,6 +556,18 @@ function renderProxiesWorkspace(toolbar, body) {
     );
   };
 
+  body.querySelectorAll("[data-off-proxy]").forEach((btn) => {
+    btn.onclick = async () => {
+      const acct = appState.accounts.find((a) => a.id === btn.dataset.offProxy);
+      if (!acct) return;
+      acct.proxy = "";
+      await window.rqApi.applyProxy(acct.id, "");
+      await persist();
+      renderProxiesWorkspace(toolbar, body);
+      showToast(`Proxy dimatikan untuk ${acct.name}.`);
+    };
+  });
+
   body.querySelectorAll("[data-edit-acct]").forEach((btn) => {
     btn.onclick = () => {
       const acct = appState.accounts.find((a) => a.id === btn.dataset.editAcct);
@@ -732,6 +596,7 @@ function renderSettingsWorkspace(toolbar, body) {
           <select id="set-theme">
             <option value="dark" ${s.theme === "dark" ? "selected" : ""}>${escapeHtml(t("themeDark"))}</option>
             <option value="light" ${s.theme === "light" ? "selected" : ""}>${escapeHtml(t("themeLight"))}</option>
+            <option value="synthwave" ${s.theme === "synthwave" ? "selected" : ""}>${escapeHtml(t("themeSynthwave"))}</option>
           </select>
         </div>
         <div class="form-group">
@@ -956,61 +821,6 @@ function showCookiesModal(acct, wv) {
   );
 }
 
-function showAgentModal(existing) {
-  const isEdit = Boolean(existing);
-  openModal(
-    `
-    <h3>${escapeHtml(isEdit ? t("edit") : t("addAgent"))}</h3>
-    <div class="form-group">
-      <label>${escapeHtml(t("agentName"))}</label>
-      <input type="text" id="m-ag-name" value="${escapeHtml(existing?.name || "")}" placeholder="e.g. DeepSeek Coder" />
-    </div>
-    <div class="form-group">
-      <label>${escapeHtml(t("baseUrl"))}</label>
-      <input type="url" id="m-ag-url" value="${escapeHtml(existing?.baseUrl || "https://api.openai.com/v1")}" />
-    </div>
-    <div class="form-group">
-      <label>${escapeHtml(t("apiKey"))}</label>
-      <input type="password" id="m-ag-key" value="${escapeHtml(existing?.apiKey || "")}" />
-    </div>
-    <div class="form-group">
-      <label>${escapeHtml(t("modelName"))}</label>
-      <input type="text" id="m-ag-model" value="${escapeHtml(existing?.model || "gpt-4o-mini")}" />
-    </div>
-    <div class="form-group">
-      <label>${escapeHtml(t("systemPrompt"))}</label>
-      <textarea id="m-ag-sys" rows="3">${escapeHtml(existing?.systemPrompt || "")}</textarea>
-    </div>
-    <div class="modal-actions">
-      <button class="btn" id="m-cancel" type="button">${escapeHtml(t("cancel"))}</button>
-      <button class="btn primary" id="m-save" type="button">${escapeHtml(t("save"))}</button>
-    </div>
-  `,
-    () => {
-      document.getElementById("m-cancel").onclick = closeModal;
-      document.getElementById("m-save").onclick = async () => {
-        const name = document.getElementById("m-ag-name").value.trim();
-        const baseUrl = document.getElementById("m-ag-url").value.trim();
-        const apiKey = document.getElementById("m-ag-key").value.trim();
-        const model = document.getElementById("m-ag-model").value.trim();
-        const systemPrompt = document.getElementById("m-ag-sys").value.trim();
-        if (!name || !baseUrl || !model) return;
-
-        if (isEdit) {
-          Object.assign(existing, { name, baseUrl, apiKey, model, systemPrompt });
-        } else {
-          const item = { id: uid("ag"), name, baseUrl, apiKey, model, systemPrompt, history: [] };
-          appState.agents.push(item);
-          selectedAgentId = item.id;
-        }
-        await persist();
-        closeModal();
-        renderAll();
-      };
-    }
-  );
-}
-
 function showGroupModal(existing) {
   const isEdit = Boolean(existing);
   const selectedIds = new Set(existing?.memberIds || []);
@@ -1019,35 +829,31 @@ function showGroupModal(existing) {
     <h3>${escapeHtml(isEdit ? t("edit") : t("addGroup"))}</h3>
     <div class="form-group">
       <label>${escapeHtml(t("groupName"))}</label>
-      <input type="text" id="m-grp-name" value="${escapeHtml(existing?.name || "")}" placeholder="e.g. Tim Riset AI" />
-    </div>
-    <div class="form-group">
-      <label>Mode</label>
-      <select id="m-grp-mode">
-        <option value="parallel" ${existing?.mode === "parallel" || !existing?.mode ? "selected" : ""}>${escapeHtml(t("groupModeParallel"))}</option>
-        <option value="review" ${existing?.mode === "review" ? "selected" : ""}>${escapeHtml(t("groupModeReview"))}</option>
-        <option value="a2a" ${existing?.mode === "a2a" ? "selected" : ""}>${escapeHtml(t("groupModeA2A"))}</option>
-      </select>
+      <input type="text" id="m-grp-name" value="${escapeHtml(existing?.name || "")}" placeholder="mis. Tim Muse + Gemini" />
     </div>
     <div class="form-group">
       <label>${escapeHtml(t("groupMembers"))}</label>
+      <div class="row">
+        <button class="btn small" id="m-grp-all" type="button">Pilih Semua Akun</button>
+        <button class="btn small" id="m-grp-none" type="button">Kosongkan</button>
+      </div>
       <div class="checkbox-list">
-        ${appState.agents.length === 0
-          ? `<div class="item-sub">${escapeHtml(t("noAgentSelected"))}</div>`
-          : appState.agents
+        ${appState.accounts.length === 0
+          ? `<div class="item-sub">Belum ada akun web. Tambahkan akun di menu Akun Web dulu, lalu login di sana.</div>`
+          : appState.accounts
               .map(
-                (ag) => `
+                (acct) => `
             <label class="checkbox-item">
-              <input type="checkbox" class="m-grp-member" value="${escapeHtml(ag.id)}" ${selectedIds.has(ag.id) ? "checked" : ""} />
-              <span>${escapeHtml(ag.name)} (${escapeHtml(ag.model)})</span>
+              <input type="checkbox" class="m-grp-member" value="${escapeHtml(acct.id)}" ${selectedIds.has(acct.id) ? "checked" : ""} />
+              <span>${escapeHtml(acct.name)} (${escapeHtml(acct.provider || "Web")} · Kuota ${escapeHtml(String(acct.quotaRemaining ?? 100))}%)</span>
             </label>`
               )
               .join("")}
       </div>
     </div>
     <div class="form-group">
-      <label>${escapeHtml(t("sharedContext"))}</label>
-      <textarea id="m-grp-ctx" rows="3">${escapeHtml(existing?.sharedContext || "")}</textarea>
+      <label>Tugas Bersama / Konteks Awal</label>
+      <textarea id="m-grp-ctx" rows="3">${escapeHtml(existing?.task || existing?.sharedContext || "")}</textarea>
     </div>
     <div class="modal-actions">
       <button class="btn" id="m-cancel" type="button">${escapeHtml(t("cancel"))}</button>
@@ -1055,18 +861,23 @@ function showGroupModal(existing) {
     </div>
   `,
     () => {
+      document.getElementById("m-grp-all").onclick = () => {
+        document.querySelectorAll(".m-grp-member").forEach((c) => { c.checked = true; });
+      };
+      document.getElementById("m-grp-none").onclick = () => {
+        document.querySelectorAll(".m-grp-member").forEach((c) => { c.checked = false; });
+      };
       document.getElementById("m-cancel").onclick = closeModal;
       document.getElementById("m-save").onclick = async () => {
         const name = document.getElementById("m-grp-name").value.trim();
-        const mode = document.getElementById("m-grp-mode").value;
-        const sharedContext = document.getElementById("m-grp-ctx").value.trim();
+        const task = document.getElementById("m-grp-ctx").value.trim();
         const memberIds = Array.from(document.querySelectorAll(".m-grp-member:checked")).map((c) => c.value);
         if (!name) return;
 
         if (isEdit) {
-          Object.assign(existing, { name, mode, sharedContext, memberIds });
+          Object.assign(existing, { name, task, sharedContext: task, memberIds });
         } else {
-          const item = { id: uid("grp"), name, mode, sharedContext, memberIds, history: [] };
+          const item = { id: uid("grp"), name, task, sharedContext: task, memberIds, history: [] };
           appState.groups.push(item);
           selectedGroupId = item.id;
         }
@@ -1082,7 +893,6 @@ function renderWorkspace() {
   const toolbar = document.getElementById("workspace-toolbar");
   const body = document.getElementById("workspace-body");
   if (activeTab === "accounts") renderAccountsWorkspace(toolbar, body);
-  else if (activeTab === "agents") renderAgentWorkspace(toolbar, body);
   else if (activeTab === "groups") renderGroupWorkspace(toolbar, body);
   else if (activeTab === "proxies") renderProxiesWorkspace(toolbar, body);
   else if (activeTab === "settings") renderSettingsWorkspace(toolbar, body);
@@ -1096,9 +906,10 @@ function renderAll() {
 
 async function init() {
   appState = await window.rqApi.getStore();
+  if (!Array.isArray(appState.accounts)) appState.accounts = [];
+  if (!Array.isArray(appState.groups)) appState.groups = [];
   applyTheme();
   selectedAccountId = appState.accounts[0]?.id || null;
-  selectedAgentId = appState.agents[0]?.id || null;
   selectedGroupId = appState.groups[0]?.id || null;
 
   document.querySelectorAll(".nav-btn").forEach((btn) => {
