@@ -3,6 +3,7 @@
 const { contextBridge, ipcRenderer } = require("electron");
 
 contextBridge.exposeInMainWorld("rqApi", {
+  isDesktop: true,
   getStore: () => ipcRenderer.invoke("store:get"),
   saveStore: (state) => ipcRenderer.invoke("store:save", state),
 

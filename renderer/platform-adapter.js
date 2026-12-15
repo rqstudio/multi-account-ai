@@ -4,7 +4,6 @@
 // and falls back seamlessly to Web Crypto + localStorage + fetch on Android (Capacitor) / Web.
 (function initPlatformAdapter() {
   if (window.rqApi) {
-    window.rqApi.isDesktop = true;
     return;
   }
 
