@@ -353,7 +353,7 @@ function setupIpcHandlers() {
       countryCode,
       maxCandidates: 25,
       testCandidate: async (proxy) => {
-        const probe = session.fromPartition("temp_geoip_" + Date.now() + "_" + Math.random().toString(36).slice(2), { cache: false });
+        const probe = session.fromPartition("temp_geoip_probe", { cache: false });
         try {
           await probe.setProxy({ proxyRules: proxy, proxyBypassRules: "localhost,127.0.0.1,<local>" });
           const response = await probe.fetch("https://ipwho.is/", { signal: AbortSignal.timeout(7000) });
@@ -361,7 +361,7 @@ function setupIpcHandlers() {
           const geo = readGeoIp(await response.json());
           return geo;
         } finally {
-          try { await probe.close(); } catch {}
+          // Reuse the same in-memory probe session for the next candidate.
         }
       }
     });
