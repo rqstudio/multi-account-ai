@@ -15,7 +15,7 @@ function parseProxyList(rawText) {
   const found = new Set();
   for (const line of String(rawText || "").split(/\r?\n/)) {
     const value = line.trim();
-    const match = value.match(/^(\d{1,3}(?:\\.\d{1,3}){3}):(\d{1,5})$/);
+    const match = value.match(/^(\d{1,3}(?:\.\d{1,3}){3}):(\d{1,5})$/);
     if (!match || !isValidIpv4(match[1])) continue;
     const port = Number(match[2]);
     if (port < 1 || port > 65535) continue;
