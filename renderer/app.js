@@ -484,7 +484,7 @@ function renderProxiesWorkspace(toolbar, body) {
               <div class="item-sub">${escapeHtml(a.proxy || "Direct (No Proxy)")}</div>
             </div>
             <span class="row">
-              <button class="btn small primary" data-vpn-acct="${escapeHtml(a.id)}" type="button">Pasang VPN Gratis</button>
+              <select data-vpn-country="${escapeHtml(a.id)}" aria-label="Negara proxy"><option value="US">US</option><option value="GB">UK</option><option value="SG">SG</option><option value="JP">JP</option></select><button class="btn small primary" data-vpn-acct="${escapeHtml(a.id)}" type="button">Cari Proxy & Verifikasi GeoIP</button>
               ${a.proxy ? `<button class="btn small danger" data-off-proxy="${escapeHtml(a.id)}" type="button">Matikan</button>` : ""}
               <button class="btn small" data-edit-acct="${escapeHtml(a.id)}" type="button">Proxy Manual</button>
             </span>
@@ -561,15 +561,15 @@ function renderProxiesWorkspace(toolbar, body) {
       if (!acct) return;
       btn.disabled = true;
       btn.textContent = "Mengunduh & mengetes server...";
-      const res = await window.rqApi.installFreeVpn(acct.id);
+      const countrySelect = body.querySelector(`[data-vpn-country="${CSS.escape(acct.id)}"]`);\n      const countryCode = countrySelect?.value || "US";\n      const res = await window.rqApi.installFreeVpn(acct.id, countryCode);
       if (res.ok) {
         acct.proxy = res.proxy;
         await persist();
-        showToast(`VPN gratis terpasang di ${acct.name}: ${res.proxy} (IP ${res.ip})`);
+        showToast(`Proxy ${res.countryCode} terverifikasi untuk ${acct.name}: ${res.ip} (${res.country || res.countryCode})`);
         renderAll();
       } else {
         btn.disabled = false;
-        btn.textContent = "Pasang VPN Gratis";
+        btn.textContent = "Cari Proxy & Verifikasi GeoIP";
         showToast(res.error || "Gagal memasang VPN gratis.");
       }
     };
