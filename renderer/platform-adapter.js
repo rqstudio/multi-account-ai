@@ -289,8 +289,8 @@
         const latestVersion = String(data.tag_name || "").replace(/^v/i, "");
         return {
           ok: true,
-          currentVersion: "1.1.0",
-          hasUpdate: latestVersion !== "1.1.0",
+          currentVersion: "1.2.0",
+          hasUpdate: latestVersion !== "1.2.0",
           latestVersion,
           releaseUrl: data.html_url || `https://github.com/${cleanRepo}/releases`,
           notes: String(data.body || "").slice(0, 500)
@@ -298,6 +298,10 @@
       } catch (err) {
         return { ok: false, error: err.message };
       }
+    },
+
+    async installFreeVpn() {
+      return { ok: false, error: "Plugin VPN gratis hanya tersedia di aplikasi Windows. Di Android, isi proxy manual." };
     },
 
     async downloadUpdate(repo) {
@@ -312,7 +316,7 @@
     },
 
     async getAppInfo() {
-      return { name: "Multi Account AI", version: "1.1.0", author: "RAHMAD QURAISY (RQSTUDIO)", email: "rqstudio11@gmail.com", license: "MIT" };
+      return { name: "Multi Account AI", version: "1.2.0", author: "RAHMAD QURAISY (RQSTUDIO)", email: "rqstudio11@gmail.com", license: "MIT" };
     }
   };
 })();

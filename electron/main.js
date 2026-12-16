@@ -330,6 +330,49 @@ function setupIpcHandlers() {
     }
   });
 
+  ipcMain.handle("vpn:install-free", async (_event, { accountId }) => {
+    // Built-in "plugin VPN gratis": Chrome Web Store extensions cannot run in
+    // Electron webviews (no chrome.proxy API), so the app downloads a public
+    // free proxy list, tests candidates on this account's session only, and
+    // applies the first one that works.
+    const sources = [
+      "https://raw.githubusercontent.com/TheSpeedX/PROXY-List/master/http.txt",
+      "https://api.proxyscrape.com/v2/?request=displayproxies&protocol=http&timeout=5000&country=all&ssl=all&anonymity=all"
+    ];
+    let candidates = [];
+    for (const src of sources) {
+      try {
+        const res = await fetch(src, { headers: { "User-Agent": "Multi-Account-AI-RQSTUDIO" } });
+        if (!res.ok) continue;
+        const text = await res.text();
+        candidates = text.split(/\r?\n/).map((l) => l.trim()).filter((l) => /^\d{1,3}(\.\d{1,3}){3}:\d{2,5}$/.test(l));
+        if (candidates.length) break;
+      } catch { /* try next source */ }
+    }
+    if (!candidates.length) return { ok: false, error: "Daftar proxy gratis tidak bisa diunduh. Coba lagi nanti atau isi proxy manual." };
+    // Shuffle so repeated installs do not always pick the same server.
+    candidates.sort(() => Math.random() - 0.5);
+    const ses = session.fromPartition(getPartitionName(accountId));
+    let tried = 0;
+    for (const hostPort of candidates.slice(0, 25)) {
+      tried += 1;
+      const proxy = `http://${hostPort}`;
+      try {
+        await ses.setProxy({ proxyRules: proxy, proxyBypassRules: "localhost,127.0.0.1,<local>" });
+        const controller = new AbortController();
+        const timer = setTimeout(() => controller.abort(), 6000);
+        try {
+          const res = await ses.fetch("https://api.ipify.org?format=json", { signal: controller.signal });
+          if (!res.ok) continue;
+          const json = await res.json();
+          if (json && json.ip) return { ok: true, proxy, ip: json.ip, tried };
+        } finally { clearTimeout(timer); }
+      } catch { /* next candidate */ }
+    }
+    await ses.setProxy({ mode: "direct" });
+    return { ok: false, error: `Tidak ada proxy gratis yang berfungsi dari ${tried} yang dites. Coba lagi, atau isi proxy manual.` };
+  });
+
   ipcMain.handle("agent:chat", async (_event, { agent, messages }) => {
     const start = Date.now();
     try {

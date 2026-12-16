@@ -2,12 +2,10 @@
 
 const PRESETS = [
   { label: "Muse · Meta", url: "https://muse.ai" },
-  { label: "ChatGPT · Dot", url: "https://chatgpt.com" },
-  { label: "Hark", url: "https://hark.ai" },
-  { label: "Cue", url: "https://cue.im" },
-  { label: "Xiaodou", url: "https://www.doubao.com" },
+  { label: "ChatGPT (GPT)", url: "https://chatgpt.com" },
   { label: "Claude", url: "https://claude.ai" },
   { label: "Gemini", url: "https://gemini.google.com" },
+  { label: "Google Flow", url: "https://labs.google/fx/tools/flow" },
   { label: "DeepSeek", url: "https://chat.deepseek.com" },
   { label: "Situs Kustom", url: "https://" }
 ];
@@ -440,11 +438,10 @@ function renderProxiesWorkspace(toolbar, body) {
       <div class="card">
         <h3>VPN / Proxy per Akun — Cara Pakai</h3>
         <div class="item-sub" style="white-space:normal;line-height:1.7">
-          VPN gratis tidak bisa dipasang per akun di dalam aplikasi ini, karena VPN bekerja untuk seluruh komputer/HP. Cara yang benar untuk per akun adalah <b>proxy</b>: hanya akun yang dipilih yang lewat proxy, akun lain tetap Direct.<br/>
-          1) Siapkan alamat proxy dari penyedia Anda, atau dari aplikasi lokal seperti Clash/v2rayNG (contoh: http://127.0.0.1:7890).<br/>
-          2) Klik <b>Ubah</b> pada akun yang mau dipasang (mis. Muse 1 dan Muse 2 saja), tempel alamat proxy-nya, lalu Simpan. Kosongkan untuk tanpa proxy.<br/>
-          3) Uji dulu alamatnya di penguji di bawah ini.<br/>
-          Hati-hati: proxy/VPN gratis yang tidak dikenal bisa lambat, diblokir layanan AI, dan berisiko untuk privasi akun Anda.
+          Ada <b>2 pilihan</b> per akun, akun lain tetap Direct:<br/>
+          <b>Pilihan 1 — Plugin VPN Gratis (otomatis):</b> klik <b>Pasang VPN Gratis</b> pada akun di daftar bawah. Aplikasi mengunduh daftar server gratis, mengetesnya satu per satu, lalu memasang yang berfungsi ke akun itu saja. Extension Chrome (mis. Urban VPN) tidak bisa jalan di dalam aplikasi ini, jadi plugin bawaan ini penggantinya.<br/>
+          <b>Pilihan 2 — Proxy manual:</b> klik <b>Ubah</b> pada akun, tempel alamat proxy format <b>http://host:port</b> atau <b>socks5://host:port</b> (contoh lokal Clash: http://127.0.0.1:7890), lalu Simpan. Alamat web-proxy seperti shifter.io <b>bukan</b> proxy dan akan memunculkan captcha. Kosongkan / klik <b>Matikan</b> untuk tanpa proxy.<br/>
+          Hati-hati: server gratis publik bisa lambat, memunculkan captcha, diblokir layanan AI, dan berisiko untuk privasi. Untuk akun penting, proxy manual dari penyedia tepercaya lebih aman.
         </div>
       </div>
       <div class="card">
@@ -487,8 +484,9 @@ function renderProxiesWorkspace(toolbar, body) {
               <div class="item-sub">${escapeHtml(a.proxy || "Direct (No Proxy)")}</div>
             </div>
             <span class="row">
-              ${a.proxy ? `<button class="btn small danger" data-off-proxy="${escapeHtml(a.id)}" type="button">Matikan Proxy</button>` : ""}
-              <button class="btn small" data-edit-acct="${escapeHtml(a.id)}" type="button">${escapeHtml(t("edit"))}</button>
+              <button class="btn small primary" data-vpn-acct="${escapeHtml(a.id)}" type="button">Pasang VPN Gratis</button>
+              ${a.proxy ? `<button class="btn small danger" data-off-proxy="${escapeHtml(a.id)}" type="button">Matikan</button>` : ""}
+              <button class="btn small" data-edit-acct="${escapeHtml(a.id)}" type="button">Proxy Manual</button>
             </span>
           </div>`
           )
@@ -557,7 +555,27 @@ function renderProxiesWorkspace(toolbar, body) {
     );
   };
 
-  body.querySelectorAll("[data-off-proxy]").forEach((btn) => {
+    body.querySelectorAll("[data-vpn-acct]").forEach((btn) => {
+    btn.onclick = async () => {
+      const acct = appState.accounts.find((a) => a.id === btn.dataset.vpnAcct);
+      if (!acct) return;
+      btn.disabled = true;
+      btn.textContent = "Mengunduh & mengetes server...";
+      const res = await window.rqApi.installFreeVpn(acct.id);
+      if (res.ok) {
+        acct.proxy = res.proxy;
+        await persist();
+        showToast(`VPN gratis terpasang di ${acct.name}: ${res.proxy} (IP ${res.ip})`);
+        renderAll();
+      } else {
+        btn.disabled = false;
+        btn.textContent = "Pasang VPN Gratis";
+        showToast(res.error || "Gagal memasang VPN gratis.");
+      }
+    };
+  });
+
+body.querySelectorAll("[data-off-proxy]").forEach((btn) => {
     btn.onclick = async () => {
       const acct = appState.accounts.find((a) => a.id === btn.dataset.offProxy);
       if (!acct) return;
@@ -640,7 +658,7 @@ function renderSettingsWorkspace(toolbar, body) {
 
       <div class="card">
         <h3>${escapeHtml(t("aboutTitle"))}</h3>
-        <div class="item-title">Multi Account AI v1.1.0</div>
+        <div class="item-title">Multi Account AI v1.2.0</div>
         <div class="item-sub" style="white-space:normal">${escapeHtml(t("aboutLicense"))}</div>
       </div>
     </div>
@@ -968,7 +986,15 @@ function renderAll() {
   renderWorkspace();
 }
 
+function applyResponsiveZoom() {
+  const w = window.innerWidth || 1320;
+  const zoom = Math.max(0.68, Math.min(1.3, w / 1320));
+  document.body.style.zoom = String(zoom);
+}
+
 async function init() {
+  applyResponsiveZoom();
+  window.addEventListener("resize", applyResponsiveZoom);
   appState = await window.rqApi.getStore();
   if (!Array.isArray(appState.accounts)) appState.accounts = [];
   if (!Array.isArray(appState.groups)) appState.groups = [];

@@ -733,3 +733,6 @@ input:focus, select:focus, textarea:focus { box-shadow: 0 0 0 2px var(--glow); }
 ::-webkit-scrollbar { width: 10px; height: 10px; }
 ::-webkit-scrollbar-thumb { background: var(--surface-2); border: 2px solid transparent; background-clip: padding-box; border-radius: 999px; }
 ::-webkit-scrollbar-thumb:hover { background: var(--accent); background-clip: padding-box; }
+.hidden { display: none !important; }
+.workspace-toolbar .pill { max-width: 240px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.workspace-title { max-width: 220px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }

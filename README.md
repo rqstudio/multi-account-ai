@@ -21,13 +21,13 @@ Tersedia dalam **Bahasa Indonesia** (bawaan) dan **English**.
 ### Windows (`.exe`)
 
 1. Buka tab **Releases** pada repositori GitHub ini (atau tab **Actions → Build Windows Installer & Android APK** → artefak `multi-account-ai-windows-x64`).
-2. Unduh `Multi-Account-AI-Setup-1.1.0-x64.exe` lalu jalankan installer.
+2. Unduh `Multi-Account-AI-Setup-1.2.0-x64.exe` lalu jalankan installer.
 3. Jika Windows SmartScreen muncul, pilih **More info → Run anyway**.
 
 ### Android (`.apk`)
 
 1. Buka tab **Releases** pada repositori GitHub ini (atau tab **Actions → Build Windows Installer & Android APK** → artefak `multi-account-ai-android-apk`).
-2. Unduh `Multi-Account-AI-v1.1.0-android.apk` ke ponsel Android Anda lalu instal (aktifkan izin *Install unknown apps* jika diminta).
+2. Unduh `Multi-Account-AI-v1.2.0-android.apk` ke ponsel Android Anda lalu instal (aktifkan izin *Install unknown apps* jika diminta).
 
 ## Cara Menggunakan
 
