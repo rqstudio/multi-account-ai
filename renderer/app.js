@@ -485,8 +485,8 @@ function renderProxiesWorkspace(toolbar, body) {
             </div>
             <span class="row">
               <select data-vpn-country="${escapeHtml(a.id)}" aria-label="Proxy country"><option value="US">US</option><option value="GB">UK</option><option value="SG">SG</option><option value="JP">JP</option></select><button class="btn small primary" data-vpn-acct="${escapeHtml(a.id)}" type="button">Auto</button>
-              ${a.proxy ? `<button class="btn small danger" data-off-proxy="${escapeHtml(a.id)}" type="button">Matikan</button>` : ""}
-              <button class="btn small" data-edit-acct="${escapeHtml(a.id)}" type="button">Proxy Manual</button>
+              ${a.proxy ? `<button class="btn small danger" data-off-proxy="${escapeHtml(a.id)}" type="button">Disable</button>` : ""}
+              <button class="btn small" data-edit-acct="${escapeHtml(a.id)}" type="button">Manual</button>
             </span>
           </div>`
           )
