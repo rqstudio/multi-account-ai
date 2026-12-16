@@ -561,7 +561,9 @@ function renderProxiesWorkspace(toolbar, body) {
       if (!acct) return;
       btn.disabled = true;
       btn.textContent = "Mengunduh & mengetes server...";
-      const countrySelect = body.querySelector(`[data-vpn-country="${CSS.escape(acct.id)}"]`);\n      const countryCode = countrySelect?.value || "US";\n      const res = await window.rqApi.installFreeVpn(acct.id, countryCode);
+      const countrySelect = body.querySelector(`[data-vpn-country="${CSS.escape(acct.id)}"]`);
+      const countryCode = countrySelect?.value || "US";
+      const res = await window.rqApi.installFreeVpn(acct.id, countryCode);
       if (res.ok) {
         acct.proxy = res.proxy;
         await persist();
