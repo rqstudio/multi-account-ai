@@ -58,6 +58,16 @@ function createWindow() {
     }
   });
 
+  mainWindow.webContents.setWindowOpenHandler(({ url }) => {
+    try {
+      const parsed = new URL(url);
+      if (parsed.protocol === "http:" || parsed.protocol === "https:") shell.openExternal(parsed.toString());
+    } catch { /* ignore invalid URLs */ }
+    return { action: "deny" };
+  });
+  mainWindow.webContents.on("will-navigate", (event, url) => {
+    if (!url.startsWith("file://")) event.preventDefault();
+  });
   mainWindow.loadFile(path.join(__dirname, "..", "renderer", "index.html"));
 
   mainWindow.on("close", (event) => {
@@ -236,6 +246,9 @@ function setupIpcHandlers() {
   });
 
   ipcMain.handle("store:save", (_event, nextState) => {
+    if (!nextState || typeof nextState !== "object" || !Array.isArray(nextState.accounts)) {
+      return { ok: false, error: "Invalid state." };
+    }
     saveStore(app.getPath("userData"), nextState);
     if (nextState && nextState.settings) {
       registerToggleShortcut(nextState.settings.globalShortcut);
@@ -591,6 +604,23 @@ if (!gotLock) {
       mainWindow.show();
       mainWindow.focus();
     }
+  });
+
+  app.on("web-contents-created", (_event, contents) => {
+    if (contents.getType() !== "webview") return;
+    contents.setWindowOpenHandler(({ url }) => {
+      try {
+        const parsed = new URL(url);
+        if (parsed.protocol === "http:" || parsed.protocol === "https:") shell.openExternal(parsed.toString());
+      } catch { /* ignore invalid URLs */ }
+      return { action: "deny" };
+    });
+    contents.on("will-navigate", (event, url) => {
+      try {
+        const parsed = new URL(url);
+        if (parsed.protocol !== "http:" && parsed.protocol !== "https:" && parsed.protocol !== "about:") event.preventDefault();
+      } catch { event.preventDefault(); }
+    });
   });
 
   app.whenReady().then(() => {

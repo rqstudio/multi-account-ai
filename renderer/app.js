@@ -660,7 +660,7 @@ function renderSettingsWorkspace(toolbar, body) {
 
       <div class="card">
         <h3>${escapeHtml(t("aboutTitle"))}</h3>
-        <div class="item-title">Multi Account AI v1.3.0</div>
+        <div class="item-title">Multi Account AI v1.3.1</div>
         <div class="item-sub" style="white-space:normal">${escapeHtml(t("aboutLicense"))}</div>
       </div>
     </div>

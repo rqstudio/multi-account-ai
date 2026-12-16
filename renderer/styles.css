@@ -790,3 +790,6 @@ input:focus, select:focus, textarea:focus { box-shadow: 0 0 0 2px var(--glow); }
 @media (prefers-reduced-motion: reduce) {
   *, *::before, *::after { scroll-behavior:auto !important; transition-duration:0.01ms !important; animation-duration:0.01ms !important; }
 }
+
+html, body { overflow-x: hidden; }
+img, input, select, textarea, button { max-width: 100%; }

@@ -289,8 +289,8 @@
         const latestVersion = String(data.tag_name || "").replace(/^v/i, "");
         return {
           ok: true,
-          currentVersion: "1.3.0",
-          hasUpdate: latestVersion !== "1.3.0",
+          currentVersion: "1.3.1",
+          hasUpdate: latestVersion !== "1.3.1",
           latestVersion,
           releaseUrl: data.html_url || `https://github.com/${cleanRepo}/releases`,
           notes: String(data.body || "").slice(0, 500)
@@ -316,7 +316,7 @@
     },
 
     async getAppInfo() {
-      return { name: "Multi Account AI", version: "1.3.0", author: "RAHMAD QURAISY (RQSTUDIO)", email: "rqstudio11@gmail.com", license: "MIT" };
+      return { name: "Multi Account AI", version: "1.3.1", author: "RAHMAD QURAISY (RQSTUDIO)", email: "rqstudio11@gmail.com", license: "MIT" };
     }
   };
 })();
