@@ -12,7 +12,7 @@ Tersedia dalam **Bahasa Indonesia** (bawaan) dan **English**.
 - **Grup AI Collab Akun Web** — Gabungkan akun web yang sudah masuk (Muse, Gemini, ChatGPT, dll., bisa pilih semua akun) dalam satu grup, dengan tugas bersama dan tombol **Teruskan ke Akun Berikutnya** untuk serah-terima tugas saat kuota habis (salin tugas, tempel di akun tujuan).
 - **VPN / Proxy per Akun (HTTP / SOCKS5)** — Proxy hanya untuk akun yang dipilih (mis. Muse 1 dan Muse 2 saja), akun lain tetap Direct. VPN gratis tidak bisa per akun di dalam aplikasi, jadi proxy adalah cara per akun yang benar. Dilengkapi penguji IP/latensi dan Proxy Pool.
 - **Cadangan & Sinkronisasi Terenkripsi Lintas Perangkat (`.rqai`)** — Ekspor/impor data antar perangkat **Windows ↔ Android** menggunakan enkripsi **AES-256-GCM** (PBKDF2-SHA256).
-- **In-App Updater GitHub** — Cek rilis versi terbaru langsung dari GitHub Releases melalui menu **Pengaturan**.
+- **In-App Updater GitHub** — Di menu **Pengaturan**, klik **Cek Pembaruan**; jika ada versi baru, klik **Unduh & Install** untuk mengunduh installer dari GitHub Releases dan memperbarui otomatis.
 
 - **Tema Synthwave** — Tema neon ala VS Code SynthWave di menu **Pengaturan**, selain tema Gelap dan Terang.
 
@@ -21,13 +21,13 @@ Tersedia dalam **Bahasa Indonesia** (bawaan) dan **English**.
 ### Windows (`.exe`)
 
 1. Buka tab **Releases** pada repositori GitHub ini (atau tab **Actions → Build Windows Installer & Android APK** → artefak `multi-account-ai-windows-x64`).
-2. Unduh `Multi-Account-AI-Setup-1.0.0-x64.exe` lalu jalankan installer.
+2. Unduh `Multi-Account-AI-Setup-1.1.0-x64.exe` lalu jalankan installer.
 3. Jika Windows SmartScreen muncul, pilih **More info → Run anyway**.
 
 ### Android (`.apk`)
 
 1. Buka tab **Releases** pada repositori GitHub ini (atau tab **Actions → Build Windows Installer & Android APK** → artefak `multi-account-ai-android-apk`).
-2. Unduh `Multi-Account-AI-v1.0.0-android.apk` ke ponsel Android Anda lalu instal (aktifkan izin *Install unknown apps* jika diminta).
+2. Unduh `Multi-Account-AI-v1.1.0-android.apk` ke ponsel Android Anda lalu instal (aktifkan izin *Install unknown apps* jika diminta).
 
 ## Cara Menggunakan
 

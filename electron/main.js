@@ -46,7 +46,7 @@ function createWindow() {
     minHeight: 640,
     title: "Multi Account AI",
     icon: getIconPath(),
-    backgroundColor: store.settings.theme === "light" ? "#f8fafc" : "#0b1120",
+    backgroundColor: store.settings.theme === "light" ? "#eef4ff" : store.settings.theme === "synthwave" ? "#262335" : "#0b1120",
     autoHideMenuBar: true,
     webPreferences: {
       preload: path.join(__dirname, "preload.js"),
@@ -440,27 +440,76 @@ function setupIpcHandlers() {
     }
   });
 
+  async function fetchLatestRelease(repo) {
+    const cleanRepo = String(repo || "rqstudio/multi-account-ai")
+      .trim()
+      .replace(/^https?:\/\/github\.com\//i, "")
+      .replace(/\/+$/, "");
+    const res = await fetch(`https://api.github.com/repos/${cleanRepo}/releases/latest`, {
+      headers: {
+        Accept: "application/vnd.github+json",
+        "User-Agent": "Multi-Account-AI-RQSTUDIO"
+      }
+    });
+    if (res.status === 404) {
+      throw new Error("Belum ada rilis resmi di GitHub. Jalankan workflow dengan Publish Release, atau unduh dari tab Actions.");
+    }
+    if (!res.ok) throw new Error(`HTTP ${res.status}`);
+    const data = await res.json();
+    const assets = Array.isArray(data.assets) ? data.assets : [];
+    const exe = assets.find((a) => /\.exe$/i.test(a.name || "")) || null;
+    const apk = assets.find((a) => /\.apk$/i.test(a.name || "")) || null;
+    const latestVersion = String(data.tag_name || "").replace(/^v/i, "");
+    const cmp = (a, b) => {
+      const pa = String(a).split(".").map((n) => parseInt(n, 10) || 0);
+      const pb = String(b).split(".").map((n) => parseInt(n, 10) || 0);
+      for (let i = 0; i < Math.max(pa.length, pb.length); i++) {
+        if ((pa[i] || 0) !== (pb[i] || 0)) return (pa[i] || 0) - (pb[i] || 0);
+      }
+      return 0;
+    };
+    return {
+      cleanRepo,
+      data,
+      currentVersion: app.getVersion(),
+      latestVersion,
+      hasUpdate: cmp(latestVersion, app.getVersion()) > 0,
+      releaseUrl: data.html_url || `https://github.com/${cleanRepo}/releases`,
+      assetName: exe ? exe.name : null,
+      assetUrl: exe ? exe.browser_download_url : null,
+      assetSize: exe ? exe.size : null,
+      apkUrl: apk ? apk.browser_download_url : null,
+      notes: String(data.body || "").slice(0, 500)
+    };
+  }
+
   ipcMain.handle("app:check-update", async (_event, { repo }) => {
     try {
-      const cleanRepo = String(repo || "rqstudio/multi-account-ai")
-        .trim()
-        .replace(/^https?:\/\/github\.com\//i, "")
-        .replace(/\/+$/, "");
-      const res = await fetch(`https://api.github.com/repos/${cleanRepo}/releases/latest`, {
-        headers: {
-          Accept: "application/vnd.github+json",
-          "User-Agent": "Multi-Account-AI-RQSTUDIO"
-        }
+      const r = await fetchLatestRelease(repo);
+      return { ok: true, ...r, data: undefined };
+    } catch (err) {
+      return { ok: false, error: err.message, currentVersion: app.getVersion() };
+    }
+  });
+
+  ipcMain.handle("app:download-update", async (_event, { repo }) => {
+    try {
+      const r = await fetchLatestRelease(repo);
+      if (!r.hasUpdate) return { ok: false, error: `Sudah versi terbaru (v${r.currentVersion}).` };
+      if (!r.assetUrl) return { ok: false, error: "File installer .exe tidak ditemukan di rilis terbaru." };
+      const res = await fetch(r.assetUrl, {
+        headers: { "User-Agent": "Multi-Account-AI-RQSTUDIO" },
+        redirect: "follow"
       });
-      if (!res.ok) throw new Error(`HTTP ${res.status}`);
-      const data = await res.json();
-      return {
-        ok: true,
-        currentVersion: app.getVersion(),
-        latestVersion: String(data.tag_name || "").replace(/^v/i, ""),
-        releaseUrl: data.html_url || `https://github.com/${cleanRepo}/releases`,
-        notes: String(data.body || "").slice(0, 500)
-      };
+      if (!res.ok || !res.body) throw new Error(`Gagal mengunduh installer: HTTP ${res.status}`);
+      const filePath = path.join(app.getPath("temp"), r.assetName || `Multi-Account-AI-Setup-${r.latestVersion}-x64.exe`);
+      const { Readable } = require("stream");
+      const { pipeline } = require("stream/promises");
+      await pipeline(Readable.fromWeb(res.body), fs.createWriteStream(filePath));
+      const openErr = await shell.openPath(filePath);
+      if (openErr) throw new Error(openErr);
+      setTimeout(() => { isQuitting = true; app.quit(); }, 1500);
+      return { ok: true, filePath, latestVersion: r.latestVersion };
     } catch (err) {
       return { ok: false, error: err.message };
     }

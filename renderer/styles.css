@@ -643,3 +643,93 @@ input:focus, select:focus, textarea:focus {
 .group-notes { display: flex; flex-direction: column; gap: 4px; }
 .group-webview { flex: 1; position: relative; min-height: 0; }
 .group-webview .webview-host { height: 100%; }
+
+/* ===== v1.1 glass gradient themes (Terang / Gelap / Synthwave) ===== */
+:root {
+  --radius: 14px;
+  --bg: #071426;
+  --surface: rgba(13, 27, 52, 0.72);
+  --surface-2: rgba(30, 58, 95, 0.55);
+  --border: rgba(56, 189, 248, 0.35);
+  --glow: rgba(56, 189, 248, 0.45);
+  --btn-grad: linear-gradient(90deg, #0284c7, #38bdf8);
+  --body-grad:
+    radial-gradient(900px 500px at 85% -10%, rgba(56, 189, 248, 0.28), transparent 60%),
+    radial-gradient(700px 500px at -10% 110%, rgba(37, 99, 235, 0.25), transparent 60%),
+    linear-gradient(135deg, #050b1e 0%, #0b1e3f 55%, #071426 100%);
+}
+[data-theme="light"] {
+  --bg: #eef4ff;
+  --surface: rgba(255, 255, 255, 0.72);
+  --surface-2: rgba(219, 234, 254, 0.65);
+  --border: rgba(59, 130, 246, 0.35);
+  --glow: rgba(59, 130, 246, 0.35);
+  --btn-grad: linear-gradient(90deg, #2563eb, #38bdf8);
+  --body-grad:
+    radial-gradient(900px 500px at 85% -10%, rgba(125, 211, 252, 0.55), transparent 60%),
+    radial-gradient(700px 500px at -10% 110%, rgba(191, 219, 254, 0.7), transparent 60%),
+    linear-gradient(135deg, #dbeafe 0%, #eff6ff 50%, #ffffff 100%);
+}
+[data-theme="synthwave"] {
+  --bg: #1a0b2e;
+  --surface: rgba(42, 21, 71, 0.72);
+  --surface-2: rgba(74, 35, 110, 0.55);
+  --border: rgba(255, 126, 219, 0.45);
+  --glow: rgba(255, 126, 219, 0.55);
+  --btn-grad: linear-gradient(90deg, #ff2e9a, #b967ff 55%, #36f9f6);
+  --body-grad:
+    radial-gradient(900px 500px at 85% -10%, rgba(255, 46, 154, 0.35), transparent 60%),
+    radial-gradient(700px 500px at -10% 110%, rgba(54, 249, 246, 0.28), transparent 60%),
+    linear-gradient(135deg, #1a0b2e 0%, #2d1b4e 55%, #12071f 100%);
+}
+body { background: var(--body-grad); background-attachment: fixed; }
+.workspace { background: transparent; }
+.nav-rail, .side-panel, .workspace-toolbar, .group-top, .chat-composer {
+  background: var(--surface);
+  backdrop-filter: blur(16px) saturate(140%);
+  -webkit-backdrop-filter: blur(16px) saturate(140%);
+}
+.card, .modal-card, .item-card {
+  background: var(--surface);
+  backdrop-filter: blur(16px) saturate(140%);
+  -webkit-backdrop-filter: blur(16px) saturate(140%);
+  border-radius: 16px;
+  box-shadow: 0 10px 30px rgba(0, 0, 0, 0.22), inset 0 1px 0 rgba(255, 255, 255, 0.08);
+}
+.item-card:hover { box-shadow: 0 0 0 1px var(--accent), 0 8px 24px var(--glow); transform: translateY(-1px); }
+.item-card { transition: border-color 0.15s, box-shadow 0.15s, transform 0.15s; }
+.nav-btn { border-radius: 12px; }
+.nav-btn.active {
+  background: var(--btn-grad);
+  border-color: transparent;
+  color: #ffffff;
+  box-shadow: 0 6px 20px var(--glow);
+}
+.btn { border-radius: 12px; transition: filter 0.15s, box-shadow 0.15s, transform 0.15s; }
+.btn:hover { box-shadow: 0 4px 16px var(--glow); }
+.btn.primary {
+  background: var(--btn-grad);
+  border-color: transparent;
+  color: #ffffff;
+  box-shadow: 0 6px 20px var(--glow);
+}
+input[type="text"], input[type="password"], input[type="url"], select, textarea {
+  border-radius: 12px;
+  backdrop-filter: blur(8px);
+}
+input:focus, select:focus, textarea:focus { box-shadow: 0 0 0 2px var(--glow); }
+.pill { backdrop-filter: blur(8px); }
+.pill-btn { cursor: pointer; font-family: var(--font); }
+.pill-btn:hover { border-color: var(--accent); color: var(--accent); }
+.webview-host {
+  margin: 14px;
+  border: 1px solid var(--border);
+  border-radius: 18px;
+  overflow: hidden;
+  box-shadow: 0 14px 40px rgba(0, 0, 0, 0.35), 0 0 24px var(--glow);
+}
+.group-webview { display: flex; }
+.group-webview .webview-host { flex: 1; height: auto; }
+::-webkit-scrollbar { width: 10px; height: 10px; }
+::-webkit-scrollbar-thumb { background: var(--surface-2); border: 2px solid transparent; background-clip: padding-box; border-radius: 999px; }
+::-webkit-scrollbar-thumb:hover { background: var(--accent); background-clip: padding-box; }

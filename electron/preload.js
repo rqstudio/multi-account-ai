@@ -28,6 +28,7 @@ contextBridge.exposeInMainWorld("rqApi", {
     ipcRenderer.invoke("chat:export-markdown", { title, markdown }),
 
   checkGithubUpdate: (repo) => ipcRenderer.invoke("app:check-update", { repo }),
+  downloadUpdate: (repo) => ipcRenderer.invoke("app:download-update", { repo }),
   openExternal: (url) => ipcRenderer.invoke("app:open-external", url),
   getAppInfo: () => ipcRenderer.invoke("app:get-info")
 });

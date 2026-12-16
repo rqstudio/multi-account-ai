@@ -199,7 +199,7 @@ function renderAccountsWorkspace(toolbar, body) {
     <div class="toolbar-left">
       <span class="toolbar-title">${escapeHtml(acct.name)}</span>
       <span class="pill">${escapeHtml(acct.provider || "Web")}</span>
-      <span class="pill">Kuota: ${escapeHtml(String(acct.quotaRemaining ?? 100))}%</span>
+      <button class="pill pill-btn" id="btn-quota" type="button" title="Sisa kuota dicatat manual, klik untuk ubah sesuai akun">Kuota: ${escapeHtml(String(acct.quotaRemaining ?? 100))}% ✎</button>
       ${acct.proxy ? `<span class="pill">Proxy: ${escapeHtml(acct.proxy)}</span>` : ""}
     </div>
     <div class="toolbar-right">
@@ -213,6 +213,7 @@ function renderAccountsWorkspace(toolbar, body) {
   `;
 
   document.getElementById("btn-smart-switch").onclick = smartSwitchAccount;
+  document.getElementById("btn-quota").onclick = () => showQuotaModal(acct);
 
   if (!window.rqApi.isDesktop) {
     body.innerHTML = `
@@ -621,6 +622,7 @@ function renderSettingsWorkspace(toolbar, body) {
         <div class="row">
           <button class="btn primary" id="btn-check-update" type="button">${escapeHtml(t("checkUpdateBtn"))}</button>
           <button class="btn" id="btn-open-releases" type="button">${escapeHtml(t("openReleaseBtn"))}</button>
+          <button class="btn primary hidden" id="btn-download-update" type="button">Unduh &amp; Install Versi Terbaru</button>
         </div>
         <div id="update-status-out" class="item-sub" style="white-space:normal"></div>
       </div>
@@ -638,7 +640,7 @@ function renderSettingsWorkspace(toolbar, body) {
 
       <div class="card">
         <h3>${escapeHtml(t("aboutTitle"))}</h3>
-        <div class="item-title">Multi Account AI v1.0.0</div>
+        <div class="item-title">Multi Account AI v1.1.0</div>
         <div class="item-sub" style="white-space:normal">${escapeHtml(t("aboutLicense"))}</div>
       </div>
     </div>
@@ -663,10 +665,32 @@ function renderSettingsWorkspace(toolbar, body) {
     const out = document.getElementById("update-status-out");
     out.textContent = "Memeriksa rilis terbaru di GitHub...";
     const res = await window.rqApi.checkGithubUpdate(repo);
-    if (res.ok) {
-      out.textContent = `Versi saat ini: v${res.currentVersion} · Rilis terbaru: v${res.latestVersion || "?"} (${res.releaseUrl})`;
+    const dlBtn = document.getElementById("btn-download-update");
+    if (res.ok && res.hasUpdate) {
+      out.textContent = `Versi baru tersedia: v${res.latestVersion} (saat ini v${res.currentVersion}). Klik Unduh & Install, installer akan terunduh dari GitHub lalu berjalan otomatis.`;
+      dlBtn.classList.remove("hidden");
+      dlBtn.textContent = `Unduh & Install v${res.latestVersion}`;
+    } else if (res.ok) {
+      out.textContent = `Sudah versi terbaru: v${res.currentVersion}.`;
+      dlBtn.classList.add("hidden");
     } else {
       out.textContent = `Gagal memeriksa pembaruan: ${res.error}`;
+      dlBtn.classList.add("hidden");
+    }
+  };
+
+  document.getElementById("btn-download-update").onclick = async () => {
+    const repo = document.getElementById("set-github-repo").value.trim() || "rqstudio/multi-account-ai";
+    const out = document.getElementById("update-status-out");
+    const dlBtn = document.getElementById("btn-download-update");
+    dlBtn.disabled = true;
+    out.textContent = "Mengunduh installer versi terbaru dari GitHub... jangan tutup aplikasi.";
+    const res = await window.rqApi.downloadUpdate(repo);
+    if (res.ok) {
+      out.textContent = `Installer v${res.latestVersion || ""} terunduh dan dibuka. Ikuti installer untuk memperbarui, aplikasi ini akan tertutup.`;
+    } else {
+      dlBtn.disabled = false;
+      out.textContent = `Gagal memperbarui: ${res.error}`;
     }
   };
 
@@ -694,6 +718,46 @@ function renderSettingsWorkspace(toolbar, body) {
       showToast(`Error: ${res.error}`);
     }
   };
+}
+
+function showQuotaModal(acct) {
+  openModal(
+    `<h3>Sisa Kuota — ${escapeHtml(acct.name)}</h3>
+     <div class="item-sub" style="white-space:normal;line-height:1.6">Muse dan layanan web lain tidak menyediakan angka token/kuota asli ke aplikasi ini, jadi angka ini dicatat manual oleh Anda. Isi sesuai sisa kuota akun yang sedang dibuka, supaya Smart Switch dan Grup AI memilih akun yang benar.</div>
+     <div class="form-group">
+       <label>Sisa Kuota (%)</label>
+       <input type="text" id="m-quota-only" value="${escapeHtml(String(acct.quotaRemaining ?? 100))}" placeholder="0 - 100" />
+     </div>
+     <div class="form-group">
+       <label>Catatan Reset / Limit (opsional)</label>
+       <input type="text" id="m-reset-only" value="${escapeHtml(acct.resetNote || "")}" placeholder="mis. Reset setiap jam 07:00 WIB" />
+     </div>
+     <div class="row">
+       <button class="btn small" data-q="100" type="button">100%</button>
+       <button class="btn small" data-q="75" type="button">75%</button>
+       <button class="btn small" data-q="50" type="button">50%</button>
+       <button class="btn small" data-q="25" type="button">25%</button>
+       <button class="btn small danger" data-q="0" type="button">Habis (0%)</button>
+     </div>
+     <div class="modal-actions">
+       <button class="btn" id="m-cancel" type="button">${escapeHtml(t("cancel"))}</button>
+       <button class="btn primary" id="m-save" type="button">${escapeHtml(t("save"))}</button>
+     </div>`,
+    () => {
+      document.querySelectorAll("[data-q]").forEach((btn) => {
+        btn.onclick = () => { document.getElementById("m-quota-only").value = btn.dataset.q; };
+      });
+      document.getElementById("m-cancel").onclick = closeModal;
+      document.getElementById("m-save").onclick = async () => {
+        acct.quotaRemaining = Math.max(0, Math.min(100, Number(document.getElementById("m-quota-only").value) || 0));
+        acct.resetNote = document.getElementById("m-reset-only").value.trim();
+        await persist();
+        closeModal();
+        renderAll();
+        showToast(`Kuota ${acct.name}: ${acct.quotaRemaining}%`);
+      };
+    }
+  );
 }
 
 function showAccountModal(existing) {

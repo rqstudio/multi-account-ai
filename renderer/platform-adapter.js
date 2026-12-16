@@ -283,12 +283,15 @@
         const res = await fetch(`https://api.github.com/repos/${cleanRepo}/releases/latest`, {
           headers: { Accept: "application/vnd.github+json" }
         });
+        if (res.status === 404) throw new Error("Belum ada rilis resmi di GitHub.");
         if (!res.ok) throw new Error(`HTTP ${res.status}`);
         const data = await res.json();
+        const latestVersion = String(data.tag_name || "").replace(/^v/i, "");
         return {
           ok: true,
-          currentVersion: "1.0.0",
-          latestVersion: String(data.tag_name || "").replace(/^v/i, ""),
+          currentVersion: "1.1.0",
+          hasUpdate: latestVersion !== "1.1.0",
+          latestVersion,
           releaseUrl: data.html_url || `https://github.com/${cleanRepo}/releases`,
           notes: String(data.body || "").slice(0, 500)
         };
@@ -297,13 +300,19 @@
       }
     },
 
+    async downloadUpdate(repo) {
+      const cleanRepo = String(repo || "rqstudio/multi-account-ai").trim().replace(/^https?:\/\/github\.com\//i, "").replace(/\/+$/, "");
+      window.open(`https://github.com/${cleanRepo}/releases/latest`, "_blank", "noopener,noreferrer");
+      return { ok: true };
+    },
+
     async openExternal(url) {
       window.open(url, "_blank", "noopener,noreferrer");
       return { ok: true };
     },
 
     async getAppInfo() {
-      return { name: "Multi Account AI", version: "1.0.0", author: "RAHMAD QURAISY (RQSTUDIO)", email: "rqstudio11@gmail.com", license: "MIT" };
+      return { name: "Multi Account AI", version: "1.1.0", author: "RAHMAD QURAISY (RQSTUDIO)", email: "rqstudio11@gmail.com", license: "MIT" };
     }
   };
 })();
