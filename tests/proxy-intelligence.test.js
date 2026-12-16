@@ -11,7 +11,7 @@ test("normalizes country codes", () => {
 });
 
 test("parses unique valid IPv4 proxy endpoints only", () => {
-  assert.deepEqual(parseProxyList("1.2.3.4:8080\\n1.2.3.4:8080\\n999.1.1.1:80\\n1.2.3.4:0\\nexample.com:80\\n8.8.8.8:65536"), ["http://1.2.3.4:8080"]);
+  assert.deepEqual(parseProxyList("1.2.3.4:8080\n1.2.3.4:8080\n999.1.1.1:80\n1.2.3.4:0\nexample.com:80\n8.8.8.8:65536"), ["http://1.2.3.4:8080"]);
 });
 
 test("reads GeoIP payload from supported field names", () => {
