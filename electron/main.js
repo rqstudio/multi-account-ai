@@ -43,8 +43,8 @@ function createWindow() {
   mainWindow = new BrowserWindow({
     width: 1320,
     height: 860,
-    minWidth: 960,
-    minHeight: 640,
+    minWidth: 720,
+    minHeight: 540,
     title: "Multi Account AI",
     icon: getIconPath(),
     backgroundColor: store.settings.theme === "light" ? "#eef4ff" : store.settings.theme === "synthwave" ? "#262335" : "#0b1120",
