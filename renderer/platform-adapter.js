@@ -301,7 +301,7 @@
     },
 
     async installFreeVpn() {
-      return { ok: false, error: "Plugin VPN gratis hanya tersedia di aplikasi Windows. Di Android, isi proxy manual." };
+      return { ok: false, error: "Auto proxy hanya tersedia di aplikasi Windows. Di Android, isi proxy manual." };
     },
 
     async downloadUpdate(repo) {

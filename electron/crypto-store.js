@@ -45,34 +45,65 @@ function getDefaultState() {
   };
 }
 
-function loadStore(userDataDir) {
-  const filePath = path.join(userDataDir, "rqstudio-workspace.json");
+function storeFilePath(userDataDir) {
+  return path.join(userDataDir, "rqstudio-workspace.json");
+}
+
+function canEncrypt(safeStorage) {
+  try {
+    return Boolean(safeStorage && safeStorage.isEncryptionAvailable && safeStorage.isEncryptionAvailable());
+  } catch { return false; }
+}
+
+function loadStore(userDataDir, safeStorage) {
+  const filePath = storeFilePath(userDataDir);
   if (!fs.existsSync(filePath)) {
     const initial = getDefaultState();
-    saveStore(userDataDir, initial);
+    saveStore(userDataDir, initial, safeStorage);
     return initial;
   }
   try {
     const raw = fs.readFileSync(filePath, "utf8");
     const parsed = JSON.parse(raw);
-    return {
+    if (parsed && parsed.format === "rqstudio-maai-store" && parsed.encrypted === true) {
+      if (!canEncrypt(safeStorage)) return getDefaultState();
+      const decrypted = safeStorage.decryptString(Buffer.from(parsed.data, "base64"));
+      const state = JSON.parse(decrypted);
+      return { ...getDefaultState(), ...state, settings: { ...getDefaultState().settings, ...(state.settings || {}) } };
+    }
+    // Legacy plaintext store: load it, then migrate to encrypted format
+    // without dropping accounts or settings.
+    const migrated = {
       ...getDefaultState(),
       ...parsed,
-      settings: {
-        ...getDefaultState().settings,
-        ...(parsed.settings || {})
-      }
+      settings: { ...getDefaultState().settings, ...(parsed.settings || {}) }
     };
+    if (canEncrypt(safeStorage)) saveStore(userDataDir, migrated, safeStorage);
+    return migrated;
   } catch {
     return getDefaultState();
   }
 }
 
-function saveStore(userDataDir, data) {
+function saveStore(userDataDir, data, safeStorage) {
   fs.mkdirSync(userDataDir, { recursive: true });
-  const filePath = path.join(userDataDir, "rqstudio-workspace.json");
+  const filePath = storeFilePath(userDataDir);
   const tempPath = filePath + ".tmp";
-  fs.writeFileSync(tempPath, JSON.stringify(data, null, 2), "utf8");
+  let content;
+  if (canEncrypt(safeStorage)) {
+    const encrypted = safeStorage.encryptString(JSON.stringify(data));
+    content = JSON.stringify({
+      format: "rqstudio-maai-store",
+      version: 1,
+      encrypted: true,
+      data: Buffer.from(encrypted).toString("base64")
+    }, null, 2);
+  } else {
+    // OS encryption unavailable (e.g. some Linux setups): keep the app
+    // working with the legacy format instead of losing user data.
+    content = JSON.stringify(data, null, 2);
+  }
+  fs.writeFileSync(tempPath, content, "utf8");
   fs.renameSync(tempPath, filePath);
 }
 

@@ -442,7 +442,7 @@ function renderProxiesWorkspace(toolbar, body) {
           <div><span class="step-number">2</span><span><b>Manual</b><small>Enter an HTTP or SOCKS5 proxy in account settings.</small></span></div>
           <div><span class="step-number">3</span><span><b>Disable</b><small>Remove the proxy to return that account to Direct.</small></span></div>
         </div>
-        <p class="item-sub">Public proxies are untrusted. Avoid using them for sensitive accounts.</p>
+        <p class="item-sub">Public proxies are untrusted, can be slow or disconnect, and may trigger captcha or security checks. Do not use free proxies for important Google, Gemini, or other AI accounts. This is a Proxy Manager, not a VPN.</p>
       </div>
       <div class="card">
         <h3>${escapeHtml(t("proxyTesterTitle"))}</h3>
@@ -572,7 +572,7 @@ function renderProxiesWorkspace(toolbar, body) {
       } else {
         btn.disabled = false;
         btn.textContent = "Auto";
-        showToast(res.error || "Gagal memasang VPN gratis.");
+        showToast(res.error || "Auto proxy failed.");
       }
     };
   });

@@ -10,7 +10,8 @@ const {
   Tray,
   Menu,
   globalShortcut,
-  nativeImage
+  nativeImage,
+  safeStorage
 } = require("electron");
 const fs = require("fs");
 const path = require("path");
@@ -38,7 +39,7 @@ function getIconPath() {
 }
 
 function createWindow() {
-  const store = loadStore(app.getPath("userData"));
+  const store = loadStore(app.getPath("userData"), safeStorage);
 
   mainWindow = new BrowserWindow({
     width: 1320,
@@ -71,7 +72,7 @@ function createWindow() {
   mainWindow.loadFile(path.join(__dirname, "..", "renderer", "index.html"));
 
   mainWindow.on("close", (event) => {
-    const latest = loadStore(app.getPath("userData"));
+    const latest = loadStore(app.getPath("userData"), safeStorage);
     if (!isQuitting && latest.settings.minimizeToTray) {
       event.preventDefault();
       mainWindow.hide();
@@ -153,6 +154,14 @@ async function applyAccountProxy(accountId, proxyUrl) {
   if (!clean) {
     await ses.setProxy({ mode: "direct" });
     return { ok: true, mode: "direct" };
+  }
+  let parsedProxy;
+  try { parsedProxy = new URL(clean); } catch { throw new Error("Format proxy tidak valid. Contoh: http://host:port atau socks5://host:port"); }
+  if (!["http:", "https:", "socks5:"].includes(parsedProxy.protocol) || !parsedProxy.hostname || !parsedProxy.port) {
+    throw new Error("Proxy harus http://, https://, atau socks5:// dengan host dan port.");
+  }
+  if (parsedProxy.username || parsedProxy.password) {
+    throw new Error("Proxy dengan autentikasi belum didukung.");
   }
   await ses.setProxy({
     proxyRules: clean,
@@ -242,14 +251,14 @@ function parseCookiesInput(rawText, defaultUrl) {
 
 function setupIpcHandlers() {
   ipcMain.handle("store:get", () => {
-    return loadStore(app.getPath("userData"));
+    return loadStore(app.getPath("userData"), safeStorage);
   });
 
   ipcMain.handle("store:save", (_event, nextState) => {
     if (!nextState || typeof nextState !== "object" || !Array.isArray(nextState.accounts)) {
       return { ok: false, error: "Invalid state." };
     }
-    saveStore(app.getPath("userData"), nextState);
+    saveStore(app.getPath("userData"), nextState, safeStorage);
     if (nextState && nextState.settings) {
       registerToggleShortcut(nextState.settings.globalShortcut);
     }
@@ -345,7 +354,7 @@ function setupIpcHandlers() {
   });
 
   ipcMain.handle("vpn:install-free", async (_event, { accountId, countryCode = "US" }) => {
-    const account = loadStore(app.getPath("userData")).accounts?.find((item) => item.id === accountId);
+    const account = loadStore(app.getPath("userData"), safeStorage).accounts?.find((item) => item.id === accountId);
     if (!account) return { ok: false, error: "Account not found." };
     let targetCountry;
     try { targetCountry = normalizeCountryCode(countryCode); }
@@ -446,7 +455,7 @@ function setupIpcHandlers() {
 
   ipcMain.handle("backup:export", async (_event, { passphrase }) => {
     try {
-      const state = loadStore(app.getPath("userData"));
+      const state = loadStore(app.getPath("userData"), safeStorage);
       const encrypted = encryptBackup(state, passphrase);
       const { canceled, filePath } = await dialog.showSaveDialog(mainWindow, {
         title: "Export Encrypted Backup",
@@ -473,7 +482,7 @@ function setupIpcHandlers() {
       }
       const raw = fs.readFileSync(filePaths[0], "utf8");
       const restored = decryptBackup(raw, passphrase);
-      saveStore(app.getPath("userData"), restored);
+      saveStore(app.getPath("userData"), restored, safeStorage);
       applyAllAccountProxies(restored.accounts || []);
       return { ok: true, state: restored };
     } catch (err) {
