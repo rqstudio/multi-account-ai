@@ -17,7 +17,7 @@ contextBridge.exposeInMainWorld("rqApi", {
     ipcRenderer.invoke("session:export-cookies", { accountId }),
 
   testProxy: (proxy) => ipcRenderer.invoke("proxy:test", { proxy }),
-  installFreeVpn: (accountId) => ipcRenderer.invoke("vpn:install-free", { accountId }),
+  installFreeVpn: (accountId, countryCode = "US") => ipcRenderer.invoke("vpn:install-free", { accountId, countryCode }),
   chatWithAgent: (agent, messages) =>
     ipcRenderer.invoke("agent:chat", { agent, messages }),
 
