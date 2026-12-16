@@ -356,7 +356,7 @@ function setupIpcHandlers() {
         const probe = session.fromPartition("temp_geoip_probe", { cache: false });
         try {
           await probe.setProxy({ proxyRules: proxy, proxyBypassRules: "localhost,127.0.0.1,<local>" });
-          const response = await probe.fetch("https://ipwho.is/", { signal: AbortSignal.timeout(7000) });
+          const response = await probe.fetch("https://ipwho.is/", { signal: AbortSignal.timeout(5000) });
           if (!response.ok) return null;
           const geo = readGeoIp(await response.json());
           return geo;

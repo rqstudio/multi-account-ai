@@ -439,7 +439,7 @@ function renderProxiesWorkspace(toolbar, body) {
         <h3>VPN / Proxy per Akun — Cara Pakai</h3>
         <div class="item-sub" style="white-space:normal;line-height:1.7">
           Ada <b>2 pilihan</b> per akun, akun lain tetap Direct:<br/>
-          <b>Pilihan 1 — Plugin VPN Gratis (otomatis):</b> klik <b>Pasang VPN Gratis</b> pada akun di daftar bawah. Aplikasi mengunduh daftar server gratis, mengetesnya satu per satu, lalu memasang yang berfungsi ke akun itu saja. Extension Chrome (mis. Urban VPN) tidak bisa jalan di dalam aplikasi ini, jadi plugin bawaan ini penggantinya.<br/>
+          <b>Pilihan 1 — Plugin VPN Gratis (otomatis):</b> pilih negara (US, UK, SG, JP) lalu klik <b>Cari Proxy &amp; Verifikasi GeoIP</b> pada akun di daftar bawah. Aplikasi mengunduh daftar server gratis, memverifikasi negara IP-nya lewat GeoIP, dan hanya memasang server yang benar-benar dari negara pilihan ke akun itu saja. Jika tidak ada yang lolos, proxy lama tetap dipertahankan. Extension Chrome (mis. Urban VPN) tidak bisa jalan di dalam aplikasi ini, jadi plugin bawaan ini penggantinya.<br/>
           <b>Pilihan 2 — Proxy manual:</b> klik <b>Ubah</b> pada akun, tempel alamat proxy format <b>http://host:port</b> atau <b>socks5://host:port</b> (contoh lokal Clash: http://127.0.0.1:7890), lalu Simpan. Alamat web-proxy seperti shifter.io <b>bukan</b> proxy dan akan memunculkan captcha. Kosongkan / klik <b>Matikan</b> untuk tanpa proxy.<br/>
           Hati-hati: server gratis publik bisa lambat, memunculkan captcha, diblokir layanan AI, dan berisiko untuk privasi. Untuk akun penting, proxy manual dari penyedia tepercaya lebih aman.
         </div>
@@ -660,7 +660,7 @@ function renderSettingsWorkspace(toolbar, body) {
 
       <div class="card">
         <h3>${escapeHtml(t("aboutTitle"))}</h3>
-        <div class="item-title">Multi Account AI v1.2.0</div>
+        <div class="item-title">Multi Account AI v1.3.0</div>
         <div class="item-sub" style="white-space:normal">${escapeHtml(t("aboutLicense"))}</div>
       </div>
     </div>
