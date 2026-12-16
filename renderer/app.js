@@ -435,14 +435,14 @@ function renderProxiesWorkspace(toolbar, body) {
 
   body.innerHTML = `
     <div class="panel-scroll">
-      <div class="card">
-        <h3>VPN / Proxy per Akun — Cara Pakai</h3>
-        <div class="item-sub" style="white-space:normal;line-height:1.7">
-          Ada <b>2 pilihan</b> per akun, akun lain tetap Direct:<br/>
-          <b>Pilihan 1 — Plugin VPN Gratis (otomatis):</b> pilih negara (US, UK, SG, JP) lalu klik <b>Cari Proxy &amp; Verifikasi GeoIP</b> pada akun di daftar bawah. Aplikasi mengunduh daftar server gratis, memverifikasi negara IP-nya lewat GeoIP, dan hanya memasang server yang benar-benar dari negara pilihan ke akun itu saja. Jika tidak ada yang lolos, proxy lama tetap dipertahankan. Extension Chrome (mis. Urban VPN) tidak bisa jalan di dalam aplikasi ini, jadi plugin bawaan ini penggantinya.<br/>
-          <b>Pilihan 2 — Proxy manual:</b> klik <b>Ubah</b> pada akun, tempel alamat proxy format <b>http://host:port</b> atau <b>socks5://host:port</b> (contoh lokal Clash: http://127.0.0.1:7890), lalu Simpan. Alamat web-proxy seperti shifter.io <b>bukan</b> proxy dan akan memunculkan captcha. Kosongkan / klik <b>Matikan</b> untuk tanpa proxy.<br/>
-          Hati-hati: server gratis publik bisa lambat, memunculkan captcha, diblokir layanan AI, dan berisiko untuk privasi. Untuk akun penting, proxy manual dari penyedia tepercaya lebih aman.
+      <div class="card proxy-guide">
+        <h3>Proxy</h3>
+        <div class="proxy-steps">
+          <div><span class="step-number">1</span><span><b>Auto</b><small>Select a country, then run GeoIP verification for the account.</small></span></div>
+          <div><span class="step-number">2</span><span><b>Manual</b><small>Enter an HTTP or SOCKS5 proxy in account settings.</small></span></div>
+          <div><span class="step-number">3</span><span><b>Disable</b><small>Remove the proxy to return that account to Direct.</small></span></div>
         </div>
+        <p class="item-sub">Public proxies are untrusted. Avoid using them for sensitive accounts.</p>
       </div>
       <div class="card">
         <h3>${escapeHtml(t("proxyTesterTitle"))}</h3>
@@ -484,7 +484,7 @@ function renderProxiesWorkspace(toolbar, body) {
               <div class="item-sub">${escapeHtml(a.proxy || "Direct (No Proxy)")}</div>
             </div>
             <span class="row">
-              <select data-vpn-country="${escapeHtml(a.id)}" aria-label="Negara proxy"><option value="US">US</option><option value="GB">UK</option><option value="SG">SG</option><option value="JP">JP</option></select><button class="btn small primary" data-vpn-acct="${escapeHtml(a.id)}" type="button">Cari Proxy & Verifikasi GeoIP</button>
+              <select data-vpn-country="${escapeHtml(a.id)}" aria-label="Proxy country"><option value="US">US</option><option value="GB">UK</option><option value="SG">SG</option><option value="JP">JP</option></select><button class="btn small primary" data-vpn-acct="${escapeHtml(a.id)}" type="button">Auto</button>
               ${a.proxy ? `<button class="btn small danger" data-off-proxy="${escapeHtml(a.id)}" type="button">Matikan</button>` : ""}
               <button class="btn small" data-edit-acct="${escapeHtml(a.id)}" type="button">Proxy Manual</button>
             </span>
@@ -560,7 +560,7 @@ function renderProxiesWorkspace(toolbar, body) {
       const acct = appState.accounts.find((a) => a.id === btn.dataset.vpnAcct);
       if (!acct) return;
       btn.disabled = true;
-      btn.textContent = "Mengunduh & mengetes server...";
+      btn.textContent = "Checking…";
       const countrySelect = body.querySelector(`[data-vpn-country="${CSS.escape(acct.id)}"]`);
       const countryCode = countrySelect?.value || "US";
       const res = await window.rqApi.installFreeVpn(acct.id, countryCode);
@@ -571,7 +571,7 @@ function renderProxiesWorkspace(toolbar, body) {
         renderAll();
       } else {
         btn.disabled = false;
-        btn.textContent = "Cari Proxy & Verifikasi GeoIP";
+        btn.textContent = "Auto";
         showToast(res.error || "Gagal memasang VPN gratis.");
       }
     };
