@@ -608,6 +608,8 @@ if (!gotLock) {
 
   app.on("web-contents-created", (_event, contents) => {
     if (contents.getType() !== "webview") return;
+    // Prevent WebRTC from leaking the real IP outside the account proxy.
+    try { contents.setWebRTCIPHandlingPolicy("disable_non_proxied_udp"); } catch { /* older Electron */ }
     contents.setWindowOpenHandler(({ url }) => {
       try {
         const parsed = new URL(url);
