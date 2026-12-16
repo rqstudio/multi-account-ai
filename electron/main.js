@@ -14,7 +14,7 @@ const {
 } = require("electron");
 const fs = require("fs");
 const path = require("path");
-const { findVerifiedProxy, parseProxyList, readGeoIp } = require("./proxy-intelligence");
+const { findVerifiedProxy, parseProxyList, readGeoIp, normalizeCountryCode } = require("./proxy-intelligence");
 const {
   loadStore,
   saveStore,
@@ -333,10 +333,13 @@ function setupIpcHandlers() {
 
   ipcMain.handle("vpn:install-free", async (_event, { accountId, countryCode = "US" }) => {
     const account = loadStore(app.getPath("userData")).accounts?.find((item) => item.id === accountId);
-    if (!account) return { ok: false, error: "Akun tidak ditemukan." };
+    if (!account) return { ok: false, error: "Account not found." };
+    let targetCountry;
+    try { targetCountry = normalizeCountryCode(countryCode); }
+    catch { return { ok: false, error: "Choose a supported country." }; }
     const sources = [
       "https://raw.githubusercontent.com/TheSpeedX/PROXY-List/master/http.txt",
-      "https://api.proxyscrape.com/v2/?request=displayproxies&protocol=http&timeout=5000&country=" + encodeURIComponent(String(countryCode).toUpperCase()) + "&ssl=all&anonymity=all"
+      "https://api.proxyscrape.com/v2/?request=displayproxies&protocol=http&timeout=5000&country=" + encodeURIComponent(targetCountry) + "&ssl=all&anonymity=all"
     ];
     let candidates = [];
     for (const src of sources) {
@@ -355,13 +358,14 @@ function setupIpcHandlers() {
       testCandidate: async (proxy) => {
         const probe = session.fromPartition("temp_geoip_probe", { cache: false });
         try {
+          await probe.closeAllConnections();
           await probe.setProxy({ proxyRules: proxy, proxyBypassRules: "localhost,127.0.0.1,<local>" });
           const response = await probe.fetch("https://ipwho.is/", { signal: AbortSignal.timeout(5000) });
           if (!response.ok) return null;
           const geo = readGeoIp(await response.json());
           return geo;
         } finally {
-          // Reuse the same in-memory probe session for the next candidate.
+          await probe.closeAllConnections().catch(() => {});
         }
       }
     });
@@ -373,7 +377,7 @@ function setupIpcHandlers() {
       const verifyResponse = await accountSession.fetch("https://ipwho.is/", { signal: AbortSignal.timeout(9000) });
       if (!verifyResponse.ok) throw new Error("Verifikasi akhir GeoIP gagal.");
       const verified = readGeoIp(await verifyResponse.json());
-      if (!verified || verified.countryCode !== String(countryCode).toUpperCase()) {
+      if (!verified || verified.countryCode !== targetCountry) {
         throw new Error("IP pada sesi akun tidak sesuai negara target. Proxy dibatalkan.");
       }
       return { ok: true, proxy: result.proxy, ip: verified.ip, countryCode: verified.countryCode, country: verified.country, tried: result.tried };
