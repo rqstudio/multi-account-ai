@@ -68,3 +68,11 @@ test("limits the number of candidates tested", async () => {
   assert.equal(calls, 3);
   assert.equal(result.tried, 3);
 });
+
+
+test("allows only the countries exposed by the UI", () => {
+  assert.equal(normalizeCountryCode("gb"), "GB");
+  assert.equal(normalizeCountryCode("JP"), "JP");
+  assert.throws(() => normalizeCountryCode("DE"));
+  assert.throws(() => normalizeCountryCode("USA"));
+});
