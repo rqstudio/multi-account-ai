@@ -6,11 +6,11 @@ Tersedia dalam **Bahasa Indonesia** (bawaan) dan **English**.
 
 ## Fitur Utama
 
-- **Multi-Provider Penuh** — Mendukung preset **Muse · Meta**, **ChatGPT · Dot**, **Hark**, **Cue (`cue.im`)**, **Xiaodou**, **Claude**, **Gemini**, **DeepSeek**, serta **Situs Kustom**.
+- **Multi-Provider Penuh** — Mendukung preset **Muse · Meta**, **ChatGPT (GPT)**, **Claude**, **Gemini**, **Google Flow**, **DeepSeek**, serta **Situs Kustom**.
 - **Sesi Web Terisolasi & Smart Switch Kuota (Windows Desktop)** — Setiap akun berjalan pada partisi sesi sendiri (`persist:acct_<id>`) dengan pencatatan sisa kuota (`%`), catatan waktu reset, dan tombol **Smart Switch** untuk langsung melompat ke akun dengan kuota tertinggi.
 - **Impor & Ekspor Cookie (Windows Desktop)** — Mendukung format array JSON, Netscape `cookies.txt`, dan header `Cookie:`.
 - **Grup AI Collab Akun Web** — Gabungkan akun web yang sudah masuk (Muse, Gemini, ChatGPT, dll., bisa pilih semua akun) dalam satu grup, dengan tugas bersama dan tombol **Teruskan ke Akun Berikutnya** untuk serah-terima tugas saat kuota habis (salin tugas, tempel di akun tujuan).
-- **VPN / Proxy per Akun (HTTP / SOCKS5)** — Proxy hanya untuk akun yang dipilih (mis. Muse 1 dan Muse 2 saja), akun lain tetap Direct. VPN gratis tidak bisa per akun di dalam aplikasi, jadi proxy adalah cara per akun yang benar. Dilengkapi penguji IP/latensi dan Proxy Pool.
+- **VPN / Proxy per Akun (HTTP / SOCKS5)** — Dua pilihan per akun: **Pasang VPN Gratis** (plugin bawaan mengunduh daftar server gratis, mengetes, memasang yang berfungsi ke akun itu saja) atau **Proxy Manual** format `http://host:port` / `socks5://host:port`. Akun lain tetap Direct. Dilengkapi penguji IP/latensi dan Proxy Pool.
 - **Cadangan & Sinkronisasi Terenkripsi Lintas Perangkat (`.rqai`)** — Ekspor/impor data antar perangkat **Windows ↔ Android** menggunakan enkripsi **AES-256-GCM** (PBKDF2-SHA256).
 - **In-App Updater GitHub** — Di menu **Pengaturan**, klik **Cek Pembaruan**; jika ada versi baru, klik **Unduh & Install** untuk mengunduh installer dari GitHub Releases dan memperbarui otomatis.
 
@@ -31,9 +31,9 @@ Tersedia dalam **Bahasa Indonesia** (bawaan) dan **English**.
 
 ## Cara Menggunakan
 
-1. **Akun Web & Smart Switch:** Buka **Akun Web → + Akun Baru**, pilih preset provider (Muse · Meta, ChatGPT · Dot, Hark, Cue, Xiaodou, dll.), atur proxy dan sisa kuota, lalu klik **Simpan**. Gunakan tombol **Smart Switch** untuk berpindah cepat ke akun dengan kuota terbanyak.
+1. **Akun Web & Smart Switch:** Buka **Akun Web → + Akun Baru**, pilih preset provider (Muse · Meta, ChatGPT (GPT), Claude, Gemini, Google Flow, DeepSeek, Situs Kustom), atur proxy dan sisa kuota, lalu klik **Simpan**. Gunakan tombol **Smart Switch** untuk berpindah cepat ke akun dengan kuota terbanyak.
 2. **Grup AI Collab:** Buka **Grup AI → + Grup Baru**, pilih akun web yang sudah masuk (atau **Pilih Semua Akun**), tulis tugas bersama, lalu gunakan **Teruskan ke Akun Berikutnya** untuk serah-terima.
-3. **VPN / Proxy per Akun:** Buka **VPN / Proxy** untuk membaca cara pakai dan menguji proxy, lalu pasang proxy hanya di akun yang dipilih lewat **Ubah** akun.
+3. **VPN / Proxy per Akun:** Buka **VPN / Proxy** untuk membaca cara pakai dan menguji proxy, lalu klik **Pasang VPN Gratis** atau **Proxy Manual** hanya di akun yang dipilih.
 4. **Tema Synthwave:** Buka **Pengaturan → Tema Tampilan → Synthwave (Neon)**, lalu Simpan.
 5. **Sinkronisasi `.rqai` & Updater GitHub:** Buka **Pengaturan** untuk mengekspor/memulihkan file `.rqai` terenkripsi antar perangkat Windows ↔ Android serta mengecek rilis terbaru di GitHub.
 
