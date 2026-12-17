@@ -53,7 +53,7 @@ async function persist() {
 }
 
 function applyTheme() {
-  const theme = ["light", "synthwave"].includes(appState?.settings?.theme) ? appState.settings.theme : "dark";
+  const theme = ["light", "synthwave", "aurora", "lime"].includes(appState?.settings?.theme) ? appState.settings.theme : "dark";
   document.documentElement.setAttribute("data-theme", theme);
 }
 
@@ -93,6 +93,8 @@ function renderNav() {
   const map = {
     accounts: t("navAccounts"),
     groups: t("navGroups"),
+    monitor: t("navMonitor"),
+    sessions: t("navSessions"),
     proxies: t("navProxies"),
     settings: t("navSettings")
   };
@@ -109,7 +111,7 @@ function renderSidebar() {
   const sideAddBtn = document.getElementById("side-add-btn");
   const sideItems = document.getElementById("side-items");
 
-  if (activeTab === "proxies" || activeTab === "settings") {
+  if (["proxies", "settings", "monitor", "sessions"].includes(activeTab)) {
     sidePanel.classList.add("hidden");
     return;
   }
@@ -637,6 +639,32 @@ body.querySelectorAll("[data-off-proxy]").forEach((btn) => {
   });
 }
 
+function renderMonitorWorkspace(toolbar, body) {
+  toolbar.innerHTML = `<div class="toolbar-left"><span class="toolbar-title">Monitor</span><span class="pill">${appState.accounts.length} akun</span></div>`;
+  body.innerHTML = `<div class="panel-scroll"><div class="card"><h3>Status Akun</h3>
+    ${appState.accounts.map((a) => `<div class="item-card"><div class="item-title">${a.pinned ? "📌 " : ""}${escapeHtml(a.name)} <span class="pill">${escapeHtml(a.provider || "Web")}</span></div>
+      <div class="item-sub">Kuota ${a.quotaRemaining ?? 100}% · ${a.proxy ? "Proxy ACTIVE: " + escapeHtml(a.proxy) : "Direct"}${a.tag ? " · " + escapeHtml(a.tag) : ""}</div>
+      <div class="quota-bar"><span style="width:${Math.max(0, Math.min(100, a.quotaRemaining ?? 100))}%"></span></div></div>`).join("") || '<div class="item-sub">Belum ada akun.</div>'}
+  </div></div>`;
+}
+
+function renderSessionsWorkspace(toolbar, body) {
+  toolbar.innerHTML = `<div class="toolbar-left"><span class="toolbar-title">Sesi</span><span class="pill">Tab hangat & cookie login</span></div>
+    <div class="toolbar-right"><button class="btn small danger" id="btn-free-ram" type="button">Bebaskan RAM</button></div>`;
+  const warm = [...mountedWebviews.keys()];
+  body.innerHTML = `<div class="panel-scroll">
+    <div class="card"><h3>Tab Aktif di RAM <span class="pill">${warm.length} WebView terbuka</span></h3>
+    <div class="item-sub" style="white-space:normal">Menutup tab RAM melepaskan memori WebView tanpa menghapus cookie login akun.</div>
+    ${appState.accounts.map((a) => `<div class="item-card"><div class="item-title">${escapeHtml(a.name)}</div>
+      <div class="item-sub">${warm.includes(a.id) ? "Warm di RAM" : "Tidur / belum dibuka"} · Cookie login tersimpan terpisah per akun</div></div>`).join("")}
+    </div></div>`;
+  document.getElementById("btn-free-ram").onclick = () => {
+    mountedWebviews.forEach((wv, id) => { if (id !== selectedAccountId) { wv.remove(); mountedWebviews.delete(id); } });
+    showToast("RAM dibebaskan, cookie login tetap aman.");
+    renderAll();
+  };
+}
+
 function renderSettingsWorkspace(toolbar, body) {
   toolbar.innerHTML = `<div class="toolbar-left"><span class="toolbar-title">${escapeHtml(t("settingsTitle"))}</span></div>`;
   const s = appState.settings;
@@ -658,6 +686,8 @@ function renderSettingsWorkspace(toolbar, body) {
             <option value="dark" ${s.theme === "dark" ? "selected" : ""}>${escapeHtml(t("themeDark"))}</option>
             <option value="light" ${s.theme === "light" ? "selected" : ""}>${escapeHtml(t("themeLight"))}</option>
             <option value="synthwave" ${s.theme === "synthwave" ? "selected" : ""}>${escapeHtml(t("themeSynthwave"))}</option>
+            <option value="aurora" ${s.theme === "aurora" ? "selected" : ""}>Aurora (Ungu)</option>
+            <option value="lime" ${s.theme === "lime" ? "selected" : ""}>Obsidian Lime</option>
           </select>
         </div>
         <div class="form-group">
@@ -700,7 +730,7 @@ function renderSettingsWorkspace(toolbar, body) {
 
       <div class="card">
         <h3>${escapeHtml(t("aboutTitle"))}</h3>
-        <div class="item-title">Multi Account AI v1.4.0</div>
+        <div class="item-title">Multi Account AI v1.5.0</div>
         <div class="item-sub" style="white-space:normal">${escapeHtml(t("aboutLicense"))}</div>
       </div>
     </div>
@@ -1032,6 +1062,8 @@ function renderWorkspace() {
   const body = document.getElementById("workspace-body");
   if (activeTab === "accounts") renderAccountsWorkspace(toolbar, body);
   else if (activeTab === "groups") renderGroupWorkspace(toolbar, body);
+  else if (activeTab === "monitor") renderMonitorWorkspace(toolbar, body);
+  else if (activeTab === "sessions") renderSessionsWorkspace(toolbar, body);
   else if (activeTab === "proxies") renderProxiesWorkspace(toolbar, body);
   else if (activeTab === "settings") renderSettingsWorkspace(toolbar, body);
 }
