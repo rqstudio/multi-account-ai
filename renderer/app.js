@@ -15,6 +15,7 @@ let activeTab = "accounts";
 let selectedAccountId = null;
 let selectedGroupId = null;
 let selectedGroupMemberId = null;
+let accountSearch = "";
 let busySending = false;
 
 const webviewHost = document.createElement("div");
@@ -119,17 +120,31 @@ function renderSidebar() {
     sideAddBtn.textContent = t("addAccount");
     sideAddBtn.onclick = () => showAccountModal(null);
 
-    sideItems.innerHTML = appState.accounts
-      .map((acct) => {
-        const q = typeof acct.quotaRemaining === "number" ? `${acct.quotaRemaining}%` : "—";
+    const query = accountSearch.trim().toLowerCase();
+    const visibleAccounts = [...appState.accounts]
+      .sort((a, b) => Number(Boolean(b.pinned)) - Number(Boolean(a.pinned)))
+      .filter((acct) => !query || [acct.name, acct.provider, acct.tag].join(" ").toLowerCase().includes(query));
+    sideItems.innerHTML = `
+      <input id="account-search" class="account-search" type="text" placeholder="Cari akun / tag…" value="${escapeHtml(accountSearch)}" />
+      ${visibleAccounts.map((acct) => {
+        const q = typeof acct.quotaRemaining === "number" ? acct.quotaRemaining : 100;
         return `
       <div class="item-card ${acct.id === selectedAccountId ? "active" : ""}" data-id="${escapeHtml(acct.id)}">
-        <div class="item-title">${escapeHtml(acct.name)}</div>
-        <div class="item-sub">${escapeHtml(acct.provider || "Web")} · Kuota ${escapeHtml(q)} · ${escapeHtml(acct.proxy ? "Proxy" : "Direct")}</div>
+        <div class="item-title">${acct.pinned ? "📌 " : ""}${escapeHtml(acct.name)}${acct.tag ? ` <span class="pill">${escapeHtml(acct.tag)}</span>` : ""}</div>
+        <div class="item-sub">${escapeHtml(acct.provider || "Web")} · Kuota ${q}% · ${escapeHtml(acct.proxy ? "Proxy" : "Direct")}${acct.timezone ? " · " + escapeHtml(acct.timezone) : ""}</div>
+        <div class="quota-bar"><span style="width:${Math.max(0, Math.min(100, q))}%"></span></div>
+        <button class="btn small pin-btn" data-pin="${escapeHtml(acct.id)}" type="button">${acct.pinned ? "Lepas Pin" : "Pin"}</button>
       </div>`;
-      })
-      .join("");
-
+      }).join("") || '<div class="item-sub">Tidak ada akun cocok.</div>'}`;
+    const searchEl = document.getElementById("account-search");
+    searchEl.oninput = () => { accountSearch = searchEl.value; renderSidebar(); const el = document.getElementById("account-search"); el.focus(); el.setSelectionRange(el.value.length, el.value.length); };
+    sideItems.querySelectorAll("[data-pin]").forEach((btn) => {
+      btn.onclick = async (event) => {
+        event.stopPropagation();
+        const acct = appState.accounts.find((a) => a.id === btn.dataset.pin);
+        if (acct) { acct.pinned = !acct.pinned; await persist(); renderAll(); }
+      };
+    });
     sideItems.querySelectorAll(".item-card").forEach((card) => {
       card.onclick = () => {
         selectedAccountId = card.dataset.id;
@@ -167,6 +182,17 @@ function getOrCreateWebview(acct) {
     wv.setAttribute("partition", `persist:acct_${acct.id.replace(/[^a-zA-Z0-9_-]/g, "_")}`);
     wv.setAttribute("allowpopups", "true");
     wv.src = acct.url;
+    wv.addEventListener("dom-ready", () => {
+      if (acct.timezone) {
+        const tz = JSON.stringify(acct.timezone);
+        wv.executeJavaScript(`try{const O=Intl.DateTimeFormat;Intl.DateTimeFormat=function(l,o){return new O(l,Object.assign({},o,{timeZone:${tz}}))};Intl.DateTimeFormat.prototype=O.prototype;Intl.DateTimeFormat.supportedLocalesOf=O.supportedLocalesOf;}catch(e){}`).catch(() => {});
+      }
+    });
+    wv.addEventListener("page-title-updated", (event) => {
+      if (document.hidden && window.Notification && Notification.permission === "granted") {
+        new Notification(acct.name, { body: event.title || "Ada aktivitas baru" });
+      }
+    });
     webviewHost.appendChild(wv);
     mountedWebviews.set(acct.id, wv);
   }
@@ -201,7 +227,7 @@ function renderAccountsWorkspace(toolbar, body) {
       ${acct.proxy ? `<span class="pill">Proxy: ${escapeHtml(acct.proxy)}</span>` : ""}
     </div>
     <div class="toolbar-right">
-      <button class="btn small primary" id="btn-smart-switch" type="button">${escapeHtml(t("smartSwitch"))}</button>
+      <button class="btn small" id="btn-wv-back" type="button">←</button><button class="btn small" id="btn-wv-forward" type="button">→</button><button class="btn small" id="btn-wv-home" type="button">Home</button><button class="btn small primary" id="btn-smart-switch" type="button">${escapeHtml(t("smartSwitch"))}</button>
       <button class="btn small" id="btn-wv-reload" type="button">${escapeHtml(t("reload"))}</button>
       <button class="btn small" id="btn-wv-cookies" type="button">${escapeHtml(t("cookies"))}</button>
       <button class="btn small" id="btn-wv-edit" type="button">${escapeHtml(t("edit"))}</button>
@@ -243,6 +269,17 @@ function renderAccountsWorkspace(toolbar, body) {
   }
 
   body.innerHTML = "";
+  const quickBar = document.createElement("div");
+  quickBar.className = "quick-prompts";
+  ["Ringkas ini", "Jelaskan dengan sederhana", "Buat langkah-langkah", "Perbaiki tulisan saya"].forEach((label) => {
+    const btn = document.createElement("button");
+    btn.className = "btn small";
+    btn.type = "button";
+    btn.textContent = label;
+    btn.onclick = async () => { await copyTextToClipboard(label + ": "); showToast("Prompt disalin, tempel Ctrl+V di kolom chat."); };
+    quickBar.appendChild(btn);
+  });
+  body.appendChild(quickBar);
   body.appendChild(webviewHost);
 
   const activeWv = getOrCreateWebview(acct);
@@ -250,6 +287,9 @@ function renderAccountsWorkspace(toolbar, body) {
     el.classList.toggle("hidden", id !== acct.id);
   });
 
+  document.getElementById("btn-wv-back").onclick = () => { try { if (activeWv.canGoBack()) activeWv.goBack(); } catch {} };
+  document.getElementById("btn-wv-forward").onclick = () => { try { if (activeWv.canGoForward()) activeWv.goForward(); } catch {} };
+  document.getElementById("btn-wv-home").onclick = () => { activeWv.src = acct.url; };
   document.getElementById("btn-wv-reload").onclick = () => {
     try {
       activeWv.reload();
@@ -660,7 +700,7 @@ function renderSettingsWorkspace(toolbar, body) {
 
       <div class="card">
         <h3>${escapeHtml(t("aboutTitle"))}</h3>
-        <div class="item-title">Multi Account AI v1.3.2</div>
+        <div class="item-title">Multi Account AI v1.4.0</div>
         <div class="item-sub" style="white-space:normal">${escapeHtml(t("aboutLicense"))}</div>
       </div>
     </div>
@@ -811,6 +851,11 @@ function showAccountModal(existing) {
       <label>${escapeHtml(t("resetNote"))}</label>
       <input type="text" id="m-reset" value="${escapeHtml(existing?.resetNote || "")}" placeholder="mis. Reset setiap jam 07:00 WIB" />
     </div>
+    <div class="form-group"><label>Tag</label><input type="text" id="m-tag" value="${escapeHtml(existing?.tag || "")}" placeholder="mis. Kerja / Pribadi" /></div>
+    <div class="form-group"><label>Timezone akun</label><select id="m-timezone">
+      ${["", "Asia/Jakarta", "Asia/Makassar", "Asia/Jayapura", "Asia/Singapore", "Asia/Tokyo", "Europe/London", "America/New_York", "America/Los_Angeles"].map((tz) => `<option value="${tz}" ${existing?.timezone === tz ? "selected" : ""}>${tz || "Ikuti sistem"}</option>`).join("")}
+    </select></div>
+    <label class="check-row"><input type="checkbox" id="m-pinned" ${existing?.pinned ? "checked" : ""} /> Pin akun di atas</label>
     <div class="modal-actions">
       <button class="btn" id="m-cancel" type="button">${escapeHtml(t("cancel"))}</button>
       <button class="btn primary" id="m-save" type="button">${escapeHtml(t("save"))}</button>
@@ -830,6 +875,9 @@ function showAccountModal(existing) {
         const proxy = document.getElementById("m-proxy").value.trim();
         const quotaVal = Math.max(0, Math.min(100, Number(document.getElementById("m-quota").value) || 0));
         const resetNote = document.getElementById("m-reset").value.trim();
+        const tag = document.getElementById("m-tag").value.trim();
+        const timezone = document.getElementById("m-timezone").value;
+        const pinned = document.getElementById("m-pinned").checked;
         if (!url) return;
 
         if (isEdit) {
@@ -839,6 +887,9 @@ function showAccountModal(existing) {
           existing.proxy = proxy;
           existing.quotaRemaining = quotaVal;
           existing.resetNote = resetNote;
+          existing.tag = tag;
+          existing.timezone = timezone;
+          existing.pinned = pinned;
           await window.rqApi.applyProxy(existing.id, proxy);
           const wv = mountedWebviews.get(existing.id);
           if (wv && wv.src !== url) wv.src = url;
@@ -851,6 +902,9 @@ function showAccountModal(existing) {
             proxy,
             quotaRemaining: quotaVal,
             resetNote,
+            tag,
+            timezone,
+            pinned,
             createdAt: Date.now()
           };
           appState.accounts.push(item);
