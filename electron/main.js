@@ -360,8 +360,10 @@ function setupIpcHandlers() {
     try { targetCountry = normalizeCountryCode(countryCode); }
     catch { return { ok: false, error: "Choose a supported country." }; }
     const sources = [
+      "https://api.proxyscrape.com/v2/?request=displayproxies&protocol=http&timeout=5000&country=" + encodeURIComponent(targetCountry) + "&ssl=all&anonymity=all",
       "https://raw.githubusercontent.com/TheSpeedX/PROXY-List/master/http.txt",
-      "https://api.proxyscrape.com/v2/?request=displayproxies&protocol=http&timeout=5000&country=" + encodeURIComponent(targetCountry) + "&ssl=all&anonymity=all"
+      "https://raw.githubusercontent.com/monosans/proxy-list/main/proxies/http.txt",
+      "https://raw.githubusercontent.com/mmpx12/proxy-list/master/https.txt"
     ];
     let candidates = [];
     for (const src of sources) {
@@ -376,13 +378,14 @@ function setupIpcHandlers() {
     const result = await findVerifiedProxy({
       candidates,
       countryCode,
-      maxCandidates: 25,
+      maxCandidates: 60,
+      concurrency: 6,
       testCandidate: async (proxy) => {
-        const probe = session.fromPartition("temp_geoip_probe", { cache: false });
+        const probe = session.fromPartition("temp_geoip_probe_" + Math.random().toString(36).slice(2, 10), { cache: false });
         try {
           await probe.closeAllConnections();
           await probe.setProxy({ proxyRules: proxy, proxyBypassRules: "localhost,127.0.0.1,<local>" });
-          const response = await probe.fetch("https://ipwho.is/", { signal: AbortSignal.timeout(5000) });
+          const response = await probe.fetch("https://ipwho.is/", { signal: AbortSignal.timeout(4000) });
           if (!response.ok) return null;
           const geo = readGeoIp(await response.json());
           return geo;
@@ -620,9 +623,14 @@ if (!gotLock) {
     // Prevent WebRTC from leaking the real IP outside the account proxy.
     try { contents.setWebRTCIPHandlingPolicy("disable_non_proxied_udp"); } catch { /* older Electron */ }
     contents.setWindowOpenHandler(({ url }) => {
+      // Keep everything inside the app: popup/login windows load in the
+      // same account webview (same partition, cookies, and proxy)
+      // instead of opening the user's external Windows browser.
       try {
         const parsed = new URL(url);
-        if (parsed.protocol === "http:" || parsed.protocol === "https:") shell.openExternal(parsed.toString());
+        if (parsed.protocol === "http:" || parsed.protocol === "https:") {
+          contents.loadURL(parsed.toString()).catch(() => {});
+        }
       } catch { /* ignore invalid URLs */ }
       return { action: "deny" };
     });
