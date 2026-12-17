@@ -802,10 +802,5 @@ img, input, select, textarea, button { max-width: 100%; }
 .quick-prompts{display:flex;gap:8px;flex-wrap:wrap;padding:10px 14px 0}
 .check-row{display:flex;gap:8px;align-items:center;margin:8px 0}
 
-/* v1.5.0 Aurora + Obsidian Lime (video-inspired) */
-[data-theme="aurora"]{--bg:#1b0f33;--surface:rgba(88,28,135,.42);--surface-2:rgba(126,34,206,.35);--border:rgba(216,180,254,.35);--text:#faf5ff;--muted:#d8b4fe;--accent:#e879f9;--accent-strong:#a855f7}
-[data-theme="aurora"] body,[data-theme="aurora"] .app-shell{background:radial-gradient(900px 600px at 85% -10%,#c026d3aa,transparent),radial-gradient(800px 600px at -10% 110%,#4c1d95cc,transparent),linear-gradient(160deg,#2e1065,#701a75 55%,#1e1b4b)}
-[data-theme="lime"]{--bg:#0c1408;--surface:rgba(54,83,20,.42);--surface-2:rgba(101,163,13,.30);--border:rgba(190,242,100,.35);--text:#f7fee7;--muted:#bef264;--accent:#a3e635;--accent-strong:#65a30d}
-[data-theme="lime"] body,[data-theme="lime"] .app-shell{background:radial-gradient(900px 600px at 85% -10%,#65a30d88,transparent),linear-gradient(160deg,#1a2e05,#365314 55%,#0c1408)}
 .card,.item-card{border-radius:20px}
 .btn.primary{border-radius:99px}

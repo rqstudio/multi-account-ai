@@ -53,7 +53,7 @@ async function persist() {
 }
 
 function applyTheme() {
-  const theme = ["light", "synthwave", "aurora", "lime"].includes(appState?.settings?.theme) ? appState.settings.theme : "dark";
+  const theme = ["light", "synthwave"].includes(appState?.settings?.theme) ? appState.settings.theme : "dark";
   document.documentElement.setAttribute("data-theme", theme);
 }
 
@@ -686,8 +686,6 @@ function renderSettingsWorkspace(toolbar, body) {
             <option value="dark" ${s.theme === "dark" ? "selected" : ""}>${escapeHtml(t("themeDark"))}</option>
             <option value="light" ${s.theme === "light" ? "selected" : ""}>${escapeHtml(t("themeLight"))}</option>
             <option value="synthwave" ${s.theme === "synthwave" ? "selected" : ""}>${escapeHtml(t("themeSynthwave"))}</option>
-            <option value="aurora" ${s.theme === "aurora" ? "selected" : ""}>Aurora (Ungu)</option>
-            <option value="lime" ${s.theme === "lime" ? "selected" : ""}>Obsidian Lime</option>
           </select>
         </div>
         <div class="form-group">
@@ -730,7 +728,7 @@ function renderSettingsWorkspace(toolbar, body) {
 
       <div class="card">
         <h3>${escapeHtml(t("aboutTitle"))}</h3>
-        <div class="item-title">Multi Account AI v1.5.0</div>
+        <div class="item-title">Multi Account AI v1.5.1</div>
         <div class="item-sub" style="white-space:normal">${escapeHtml(t("aboutLicense"))}</div>
       </div>
     </div>
@@ -1075,9 +1073,9 @@ function renderAll() {
 }
 
 function applyResponsiveZoom() {
-  const w = window.innerWidth || 1320;
-  const zoom = Math.max(0.68, Math.min(1.3, w / 1320));
-  document.body.style.zoom = String(zoom);
+  // Font and layout stay the same size; only the panel area follows the
+  // window size the user chooses (container layout handles narrow widths).
+  document.body.style.zoom = "1";
 }
 
 async function init() {
