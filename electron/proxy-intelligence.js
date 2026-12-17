@@ -1,8 +1,10 @@
 "use strict";
 
+const SUPPORTED_COUNTRIES = new Set(["US", "GB", "SG", "JP"]);
+
 function normalizeCountryCode(value) {
   const code = String(value || "").trim().toUpperCase();
-  if (!/^[A-Z]{2}$/.test(code)) throw new Error("Kode negara harus 2 huruf, contoh US.");
+  if (!SUPPORTED_COUNTRIES.has(code)) throw new Error("Unsupported proxy country.");
   return code;
 }
 
@@ -51,4 +53,4 @@ async function findVerifiedProxy({ candidates, countryCode, testCandidate, maxCa
   return { ok: false, tried, countryCode: target, error: "Tidak ditemukan proxy yang lolos verifikasi GeoIP untuk negara " + target + "." };
 }
 
-module.exports = { normalizeCountryCode, parseProxyList, readGeoIp, findVerifiedProxy };
+module.exports = { SUPPORTED_COUNTRIES, normalizeCountryCode, parseProxyList, readGeoIp, findVerifiedProxy };

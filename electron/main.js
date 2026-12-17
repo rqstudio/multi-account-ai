@@ -10,11 +10,12 @@ const {
   Tray,
   Menu,
   globalShortcut,
-  nativeImage
+  nativeImage,
+  safeStorage
 } = require("electron");
 const fs = require("fs");
 const path = require("path");
-const { findVerifiedProxy, parseProxyList, readGeoIp } = require("./proxy-intelligence");
+const { findVerifiedProxy, parseProxyList, readGeoIp, normalizeCountryCode } = require("./proxy-intelligence");
 const {
   loadStore,
   saveStore,
@@ -38,13 +39,13 @@ function getIconPath() {
 }
 
 function createWindow() {
-  const store = loadStore(app.getPath("userData"));
+  const store = loadStore(app.getPath("userData"), safeStorage);
 
   mainWindow = new BrowserWindow({
     width: 1320,
     height: 860,
-    minWidth: 960,
-    minHeight: 640,
+    minWidth: 720,
+    minHeight: 540,
     title: "Multi Account AI",
     icon: getIconPath(),
     backgroundColor: store.settings.theme === "light" ? "#eef4ff" : store.settings.theme === "synthwave" ? "#262335" : "#0b1120",
@@ -58,10 +59,20 @@ function createWindow() {
     }
   });
 
+  mainWindow.webContents.setWindowOpenHandler(({ url }) => {
+    try {
+      const parsed = new URL(url);
+      if (parsed.protocol === "http:" || parsed.protocol === "https:") shell.openExternal(parsed.toString());
+    } catch { /* ignore invalid URLs */ }
+    return { action: "deny" };
+  });
+  mainWindow.webContents.on("will-navigate", (event, url) => {
+    if (!url.startsWith("file://")) event.preventDefault();
+  });
   mainWindow.loadFile(path.join(__dirname, "..", "renderer", "index.html"));
 
   mainWindow.on("close", (event) => {
-    const latest = loadStore(app.getPath("userData"));
+    const latest = loadStore(app.getPath("userData"), safeStorage);
     if (!isQuitting && latest.settings.minimizeToTray) {
       event.preventDefault();
       mainWindow.hide();
@@ -143,6 +154,14 @@ async function applyAccountProxy(accountId, proxyUrl) {
   if (!clean) {
     await ses.setProxy({ mode: "direct" });
     return { ok: true, mode: "direct" };
+  }
+  let parsedProxy;
+  try { parsedProxy = new URL(clean); } catch { throw new Error("Format proxy tidak valid. Contoh: http://host:port atau socks5://host:port"); }
+  if (!["http:", "https:", "socks5:"].includes(parsedProxy.protocol) || !parsedProxy.hostname || !parsedProxy.port) {
+    throw new Error("Proxy harus http://, https://, atau socks5:// dengan host dan port.");
+  }
+  if (parsedProxy.username || parsedProxy.password) {
+    throw new Error("Proxy dengan autentikasi belum didukung.");
   }
   await ses.setProxy({
     proxyRules: clean,
@@ -232,11 +251,14 @@ function parseCookiesInput(rawText, defaultUrl) {
 
 function setupIpcHandlers() {
   ipcMain.handle("store:get", () => {
-    return loadStore(app.getPath("userData"));
+    return loadStore(app.getPath("userData"), safeStorage);
   });
 
   ipcMain.handle("store:save", (_event, nextState) => {
-    saveStore(app.getPath("userData"), nextState);
+    if (!nextState || typeof nextState !== "object" || !Array.isArray(nextState.accounts)) {
+      return { ok: false, error: "Invalid state." };
+    }
+    saveStore(app.getPath("userData"), nextState, safeStorage);
     if (nextState && nextState.settings) {
       registerToggleShortcut(nextState.settings.globalShortcut);
     }
@@ -332,11 +354,14 @@ function setupIpcHandlers() {
   });
 
   ipcMain.handle("vpn:install-free", async (_event, { accountId, countryCode = "US" }) => {
-    const account = loadStore(app.getPath("userData")).accounts?.find((item) => item.id === accountId);
-    if (!account) return { ok: false, error: "Akun tidak ditemukan." };
+    const account = loadStore(app.getPath("userData"), safeStorage).accounts?.find((item) => item.id === accountId);
+    if (!account) return { ok: false, error: "Account not found." };
+    let targetCountry;
+    try { targetCountry = normalizeCountryCode(countryCode); }
+    catch { return { ok: false, error: "Choose a supported country." }; }
     const sources = [
       "https://raw.githubusercontent.com/TheSpeedX/PROXY-List/master/http.txt",
-      "https://api.proxyscrape.com/v2/?request=displayproxies&protocol=http&timeout=5000&country=" + encodeURIComponent(String(countryCode).toUpperCase()) + "&ssl=all&anonymity=all"
+      "https://api.proxyscrape.com/v2/?request=displayproxies&protocol=http&timeout=5000&country=" + encodeURIComponent(targetCountry) + "&ssl=all&anonymity=all"
     ];
     let candidates = [];
     for (const src of sources) {
@@ -355,13 +380,14 @@ function setupIpcHandlers() {
       testCandidate: async (proxy) => {
         const probe = session.fromPartition("temp_geoip_probe", { cache: false });
         try {
+          await probe.closeAllConnections();
           await probe.setProxy({ proxyRules: proxy, proxyBypassRules: "localhost,127.0.0.1,<local>" });
           const response = await probe.fetch("https://ipwho.is/", { signal: AbortSignal.timeout(5000) });
           if (!response.ok) return null;
           const geo = readGeoIp(await response.json());
           return geo;
         } finally {
-          // Reuse the same in-memory probe session for the next candidate.
+          await probe.closeAllConnections().catch(() => {});
         }
       }
     });
@@ -373,7 +399,7 @@ function setupIpcHandlers() {
       const verifyResponse = await accountSession.fetch("https://ipwho.is/", { signal: AbortSignal.timeout(9000) });
       if (!verifyResponse.ok) throw new Error("Verifikasi akhir GeoIP gagal.");
       const verified = readGeoIp(await verifyResponse.json());
-      if (!verified || verified.countryCode !== String(countryCode).toUpperCase()) {
+      if (!verified || verified.countryCode !== targetCountry) {
         throw new Error("IP pada sesi akun tidak sesuai negara target. Proxy dibatalkan.");
       }
       return { ok: true, proxy: result.proxy, ip: verified.ip, countryCode: verified.countryCode, country: verified.country, tried: result.tried };
@@ -429,7 +455,7 @@ function setupIpcHandlers() {
 
   ipcMain.handle("backup:export", async (_event, { passphrase }) => {
     try {
-      const state = loadStore(app.getPath("userData"));
+      const state = loadStore(app.getPath("userData"), safeStorage);
       const encrypted = encryptBackup(state, passphrase);
       const { canceled, filePath } = await dialog.showSaveDialog(mainWindow, {
         title: "Export Encrypted Backup",
@@ -456,7 +482,7 @@ function setupIpcHandlers() {
       }
       const raw = fs.readFileSync(filePaths[0], "utf8");
       const restored = decryptBackup(raw, passphrase);
-      saveStore(app.getPath("userData"), restored);
+      saveStore(app.getPath("userData"), restored, safeStorage);
       applyAllAccountProxies(restored.accounts || []);
       return { ok: true, state: restored };
     } catch (err) {
@@ -587,6 +613,25 @@ if (!gotLock) {
       mainWindow.show();
       mainWindow.focus();
     }
+  });
+
+  app.on("web-contents-created", (_event, contents) => {
+    if (contents.getType() !== "webview") return;
+    // Prevent WebRTC from leaking the real IP outside the account proxy.
+    try { contents.setWebRTCIPHandlingPolicy("disable_non_proxied_udp"); } catch { /* older Electron */ }
+    contents.setWindowOpenHandler(({ url }) => {
+      try {
+        const parsed = new URL(url);
+        if (parsed.protocol === "http:" || parsed.protocol === "https:") shell.openExternal(parsed.toString());
+      } catch { /* ignore invalid URLs */ }
+      return { action: "deny" };
+    });
+    contents.on("will-navigate", (event, url) => {
+      try {
+        const parsed = new URL(url);
+        if (parsed.protocol !== "http:" && parsed.protocol !== "https:" && parsed.protocol !== "about:") event.preventDefault();
+      } catch { event.preventDefault(); }
+    });
   });
 
   app.whenReady().then(() => {
