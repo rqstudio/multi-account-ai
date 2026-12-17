@@ -34,23 +34,29 @@ function readGeoIp(payload) {
   return { countryCode, ip, country: String(payload.country_name || payload.country || "").trim() };
 }
 
-async function findVerifiedProxy({ candidates, countryCode, testCandidate, maxCandidates = 25 }) {
+async function findVerifiedProxy({ candidates, countryCode, testCandidate, maxCandidates = 60, concurrency = 6 }) {
   const target = normalizeCountryCode(countryCode);
   if (typeof testCandidate !== "function") throw new Error("Fungsi pengujian proxy wajib tersedia.");
   const unique = [...new Set((Array.isArray(candidates) ? candidates : []).filter((v) => typeof v === "string" && v.startsWith("http://")))];
+  const pool = unique.slice(0, Math.max(1, Number(maxCandidates) || 60));
+  const batchSize = Math.max(1, Math.min(10, Number(concurrency) || 6));
   let tried = 0;
-  for (const proxy of unique.slice(0, Math.max(1, Number(maxCandidates) || 25))) {
-    tried += 1;
-    try {
-      const result = await testCandidate(proxy);
-      if (result && result.countryCode === target && result.ip) {
-        return { ok: true, proxy, ip: result.ip, countryCode: target, country: result.country || "", tried };
-      }
-    } catch {
-      // Continue with the next public proxy candidate.
-    }
+  for (let i = 0; i < pool.length; i += batchSize) {
+    const batch = pool.slice(i, i + batchSize);
+    tried += batch.length;
+    const results = await Promise.all(batch.map(async (proxy) => {
+      try {
+        const result = await testCandidate(proxy);
+        if (result && result.countryCode === target && result.ip) {
+          return { ok: true, proxy, ip: result.ip, countryCode: target, country: result.country || "", tried };
+        }
+      } catch { /* dead candidate, keep searching */ }
+      return null;
+    }));
+    const hit = results.find(Boolean);
+    if (hit) return hit;
   }
-  return { ok: false, tried, countryCode: target, error: "Tidak ditemukan proxy yang lolos verifikasi GeoIP untuk negara " + target + "." };
+  return { ok: false, tried, countryCode: target, error: "Tidak ditemukan proxy yang lolos verifikasi GeoIP untuk negara " + target + " dari " + tried + " kandidat." };
 }
 
 module.exports = { SUPPORTED_COUNTRIES, normalizeCountryCode, parseProxyList, readGeoIp, findVerifiedProxy };
