@@ -620,9 +620,14 @@ if (!gotLock) {
     // Prevent WebRTC from leaking the real IP outside the account proxy.
     try { contents.setWebRTCIPHandlingPolicy("disable_non_proxied_udp"); } catch { /* older Electron */ }
     contents.setWindowOpenHandler(({ url }) => {
+      // Keep everything inside the app: popup/login windows load in the
+      // same account webview (same partition, cookies, and proxy)
+      // instead of opening the user's external Windows browser.
       try {
         const parsed = new URL(url);
-        if (parsed.protocol === "http:" || parsed.protocol === "https:") shell.openExternal(parsed.toString());
+        if (parsed.protocol === "http:" || parsed.protocol === "https:") {
+          contents.loadURL(parsed.toString()).catch(() => {});
+        }
       } catch { /* ignore invalid URLs */ }
       return { action: "deny" };
     });
