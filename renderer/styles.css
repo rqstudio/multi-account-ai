@@ -793,3 +793,11 @@ input:focus, select:focus, textarea:focus { box-shadow: 0 0 0 2px var(--glow); }
 
 html, body { overflow-x: hidden; }
 img, input, select, textarea, button { max-width: 100%; }
+
+/* v1.4.0 switcher-style polish */
+.account-search{width:100%;margin-bottom:10px;padding:9px 11px;border-radius:12px;border:1px solid var(--border);background:var(--surface);color:var(--text)}
+.quota-bar{height:6px;border-radius:99px;background:rgba(127,127,127,.25);overflow:hidden;margin:8px 0}
+.quota-bar span{display:block;height:100%;border-radius:99px;background:linear-gradient(90deg,var(--accent),var(--accent-strong))}
+.pin-btn{margin-top:2px}
+.quick-prompts{display:flex;gap:8px;flex-wrap:wrap;padding:10px 14px 0}
+.check-row{display:flex;gap:8px;align-items:center;margin:8px 0}

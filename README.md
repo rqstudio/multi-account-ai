@@ -21,13 +21,13 @@ Tersedia dalam **Bahasa Indonesia** (bawaan) dan **English**.
 ### Windows (`.exe`)
 
 1. Buka tab **Releases** pada repositori GitHub ini (atau tab **Actions → Build Windows Installer & Android APK** → artefak `multi-account-ai-windows-x64`).
-2. Unduh `Multi-Account-AI-Setup-1.3.2-x64.exe` lalu jalankan installer.
+2. Unduh `Multi-Account-AI-Setup-1.4.0-x64.exe` lalu jalankan installer.
 3. Jika Windows SmartScreen muncul, pilih **More info → Run anyway**.
 
 ### Android (`.apk`)
 
 1. Buka tab **Releases** pada repositori GitHub ini (atau tab **Actions → Build Windows Installer & Android APK** → artefak `multi-account-ai-android-apk`).
-2. Unduh `Multi-Account-AI-v1.3.2-android.apk` ke ponsel Android Anda lalu instal (aktifkan izin *Install unknown apps* jika diminta).
+2. Unduh `Multi-Account-AI-v1.4.0-android.apk` ke ponsel Android Anda lalu instal (aktifkan izin *Install unknown apps* jika diminta).
 
 ## Cara Menggunakan
 
@@ -56,5 +56,5 @@ Dirilis di bawah [MIT License](LICENSE). Hak Cipta © 2026 **RQSTUDIO** — Pemb
 
 ## Changelog
 
-- **v1.3.2** — Responsive desktop layout, concise Auto/Manual/Disable proxy controls, GeoIP-verified country proxy (US/UK/SG/JP), navigation hardening.
+- **v1.4.0** — Responsive desktop layout, concise Auto/Manual/Disable proxy controls, GeoIP-verified country proxy (US/UK/SG/JP), navigation hardening.
 - **v1.3.0** — Proxy Intelligence with GeoIP verification.
